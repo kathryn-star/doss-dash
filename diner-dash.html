@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>DOSS Dash - Diner Dash Edition</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: #0f0f2a;
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+  user-select: none;
+}
+
+canvas { display: block; }
+
+/* UI Overlays */
+.overlay {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 100; transition: opacity 0.4s;
+}
+.overlay.hidden { opacity: 0; pointer-events: none; }
+
+#title-overlay {
+  background: linear-gradient(135deg, #0f0f2a 0%, #1a1045 50%, #0f0f2a 100%);
+}
+#title-overlay h1 {
+  font-size: 4.5rem; font-weight: 900; letter-spacing: -3px;
+  background: linear-gradient(135deg, #7c6cf6, #b8b0ff, #ff79a8);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 8px;
+}
+#title-overlay .tagline { color: #8880cc; font-size: 1.1rem; margin-bottom: 32px; }
+
+.btn {
+  padding: 14px 52px; font-size: 1.15rem; font-weight: 700;
+  border: none; border-radius: 14px; cursor: pointer;
+  background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+  color: #fff; transition: transform 0.12s, box-shadow 0.12s;
+  box-shadow: 0 4px 24px rgba(108,92,231,0.4);
+  letter-spacing: 0.5px;
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(108,92,231,0.5); }
+.btn:active { transform: translateY(1px); }
+.btn-sm { padding: 10px 28px; font-size: 0.95rem; }
+
+/* Level Intro */
+#intro-overlay { background: rgba(15,15,42,0.96); }
+#intro-overlay h2 { font-size: 2.4rem; color: #b8b0ff; margin-bottom: 6px; }
+#intro-overlay .intro-desc {
+  color: #aaa; max-width: 440px; text-align: center; line-height: 1.6;
+  font-size: 0.95rem; margin-bottom: 8px;
+}
+.new-tag {
+  display: inline-block; background: #ff6b9d; color: #fff;
+  padding: 4px 14px; border-radius: 20px; font-size: 0.8rem;
+  font-weight: 700; margin-bottom: 24px;
+}
+
+/* HUD */
+#hud {
+  position: fixed; top: 0; left: 0; right: 0; height: 52px;
+  background: rgba(15,15,42,0.92); border-bottom: 2px solid #2a2a55;
+  display: none; align-items: center; padding: 0 20px;
+  z-index: 50; backdrop-filter: blur(10px);
+}
+#hud .left, #hud .right { display: flex; align-items: center; gap: 20px; }
+#hud .left { flex: 1; }
+.hud-item { display: flex; align-items: center; gap: 5px; font-size: 0.9rem; color: #ddd; }
+.hud-item .val { font-weight: 800; color: #fff; }
+.hud-item.coins .val { color: #ffd700; }
+.hud-lvl { font-weight: 800; color: #b8b0ff; font-size: 1rem; }
+.star-row { display: flex; gap: 3px; }
+.star-row span { font-size: 1.1rem; opacity: 0.25; transition: opacity 0.3s; }
+.star-row span.on { opacity: 1; }
+#time-bar {
+  position: absolute; bottom: 0; left: 0; height: 3px;
+  background: linear-gradient(90deg, #6c5ce7, #a29bfe);
+  transition: width 1s linear;
+}
+
+/* Results overlay */
+#results-overlay { background: rgba(15,15,42,0.97); }
+#results-overlay h2 { font-size: 2.5rem; margin-bottom: 8px; }
+#results-overlay .result-stars { font-size: 3.2rem; margin-bottom: 16px; }
+#results-overlay .result-stats { color: #aaa; line-height: 2.2; margin-bottom: 24px; text-align: center; }
+#results-overlay .result-stats strong { color: #fff; }
+
+/* Shop */
+#shop-overlay { background: rgba(15,15,42,0.97); }
+#shop-overlay h2 { font-size: 2rem; color: #ffd700; margin-bottom: 4px; }
+#shop-overlay .shop-sub { color: #888; margin-bottom: 16px; }
+.shop-grid {
+  display: grid; grid-template-columns: repeat(3, 180px); gap: 12px;
+  margin-bottom: 24px;
+}
+.shop-card {
+  background: rgba(50,50,100,0.5); border: 2px solid #3a3a70;
+  border-radius: 14px; padding: 16px 12px; text-align: center;
+  cursor: pointer; transition: all 0.15s;
+}
+.shop-card:hover { border-color: #6c5ce7; transform: translateY(-3px); }
+.shop-card.owned { border-color: #00b894; opacity: 0.6; cursor: default; }
+.shop-card.locked { opacity: 0.35; cursor: not-allowed; }
+.shop-card .s-icon { font-size: 2rem; }
+.shop-card .s-name { font-weight: 700; font-size: 0.9rem; margin: 6px 0 4px; color: #fff; }
+.shop-card .s-desc { font-size: 0.72rem; color: #999; margin-bottom: 8px; line-height: 1.4; }
+.shop-card .s-cost { font-weight: 800; color: #ffd700; font-size: 0.9rem; }
+.shop-card.owned .s-cost { color: #00b894; }
+
+/* Game Over */
+#gameover-overlay { background: rgba(15,15,42,0.97); }
+#gameover-overlay h2 { font-size: 2.8rem; margin-bottom: 8px; color: #ff6b9d; }
+#gameover-overlay .go-desc { color: #aaa; max-width: 380px; text-align: center; line-height: 1.6; margin-bottom: 24px; }
+
+/* Tooltip */
+#tooltip {
+  position: fixed; background: rgba(30,30,70,0.95); border: 1px solid #4a4a90;
+  border-radius: 8px; padding: 8px 12px; font-size: 0.8rem; color: #ddd;
+  pointer-events: none; z-index: 200; display: none; max-width: 200px;
+  backdrop-filter: blur(6px); line-height: 1.4;
+}
+
+/* Toasts */
+.toast-msg {
+  position: fixed; top: 64px; right: 16px;
+  background: rgba(40,40,80,0.95); border-radius: 10px; padding: 10px 16px;
+  font-size: 0.85rem; color: #fff; z-index: 150;
+  animation: slideIn 0.3s ease-out; border: 1px solid #3a3a70;
+  backdrop-filter: blur(8px);
+}
+.toast-msg.good { border-color: #00b894; }
+.toast-msg.warn { border-color: #fdcb6e; }
+.toast-msg.bad { border-color: #e17055; }
+@keyframes slideIn { from { transform: translateX(80px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+@media (max-width: 700px) {
+  #title-overlay h1 { font-size: 2.8rem; }
+  .shop-grid { grid-template-columns: repeat(2, 1fr); width: 90%; }
+}
+</style>
+</head>
+<body>
+
+<!-- OVERLAYS -->
+<div id="title-overlay" class="overlay">
+  <h1>DOSS DASH</h1>
+  <p class="tagline">A supply chain scramble</p>
+  <button class="btn" onclick="G.begin()">Play</button>
+</div>
+
+<div id="intro-overlay" class="overlay hidden">
+  <h2 id="intro-title"></h2>
+  <p class="intro-desc" id="intro-desc"></p>
+  <div class="new-tag" id="intro-new" style="display:none"></div>
+  <button class="btn" onclick="G.playLevel()">Go!</button>
+</div>
+
+<div id="hud">
+  <div class="left">
+    <span class="hud-lvl" id="h-lvl">Level 1</span>
+    <div class="hud-item coins"><span>&#x1FA99;</span><span class="val" id="h-coins">0</span></div>
+    <div class="hud-item"><span>&#x1F4E6;</span><span class="val" id="h-shipped">0</span></div>
+    <div class="star-row" id="h-stars"><span>&#x2B50;</span><span>&#x2B50;</span><span>&#x2B50;</span></div>
+  </div>
+  <div class="right">
+    <div class="hud-item"><span>&#x23F1;</span><span class="val" id="h-time">2:00</span></div>
+  </div>
+  <div id="time-bar"></div>
+</div>
+
+<div id="results-overlay" class="overlay hidden">
+  <h2 id="res-title"></h2>
+  <div class="result-stars" id="res-stars"></div>
+  <div class="result-stats" id="res-stats"></div>
+  <button class="btn" onclick="G.showShop()">Continue</button>
+</div>
+
+<div id="shop-overlay" class="overlay hidden">
+  <h2>Upgrade Shop</h2>
+  <p class="shop-sub"><span>&#x1FA99;</span> <strong id="shop-coins">0</strong> coins available</p>
+  <div class="shop-grid" id="shop-grid"></div>
+  <button class="btn" onclick="G.nextLevel()">Next Level</button>
+</div>
+
+<div id="gameover-overlay" class="overlay hidden">
+  <h2 id="go-title"></h2>
+  <p class="go-desc" id="go-desc"></p>
+  <button class="btn" onclick="location.reload()">Play Again</button>
+</div>
+
+<div id="tooltip"></div>
+<canvas id="c"></canvas>
+
+<script>
+// ============================================================
+//  DOSS DASH  -  Diner Dash style
+// ============================================================
+const $ = id => document.getElementById(id);
+const CVS = $('c');
+const CTX = CVS.getContext('2d');
+let W, H;
+
+function resize() {
+  W = CVS.width = window.innerWidth;
+  H = CVS.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------------- DATA ----------------
+
+const PRODUCTS = [
+  { id:'granola',  name:'Granola',   color:'#e8a945', icon:'\u{1F36B}' },
+  { id:'chips',    name:'Chips',     color:'#5ecc62', icon:'\u{1F35F}' },
+  { id:'kombucha', name:'Kombucha',  color:'#e0559d', icon:'\u{1F375}' },
+  { id:'protein',  name:'Protein',   color:'#5b8def', icon:'\u{1F4AA}' },
+  { id:'jerky',    name:'Jerky',     color:'#cc7844', icon:'\u{1F356}' },
+  { id:'oatmilk',  name:'Oat Milk',  color:'#ddd',    icon:'\u{1F95B}' },
+];
+
+const CHANNEL_DATA = {
+  dtc:       { name:'DTC',       color:'#6c5ce7', emoji:'\u{1F4BB}' },
+  retail:    { name:'Retail',    color:'#00b894', emoji:'\u{1F3EA}' },
+  amazon:    { name:'Amazon',    color:'#e17055', emoji:'\u{1F4E6}' },
+  wholesale: { name:'Wholesale', color:'#fdcb6e', emoji:'\u{1F69A}' },
+};
+
+const LEVEL_CFG = [
+  { num:1, name:'DTC Launch', desc:'Your first DTC orders are coming in! Click a customer to seat them at a station, take their order, grab products from the shelf, and deliver to ship.',
+    channels:['dtc'], skus:['granola','chips'], dur:100, spawnRate:5500, maxCust:4, patience:35, stars:[4,8,13], startStock:10, startCoins:25, newTag:null },
+  { num:2, name:'Retail Expansion', desc:'A retail buyer is placing orders. Retail customers order more items but tip well. Keep those shelves stocked!',
+    channels:['dtc','retail'], skus:['granola','chips','kombucha'], dur:115, spawnRate:4800, maxCust:5, patience:32, stars:[6,12,19], startStock:8, startCoins:0, newTag:'Retail Channel' },
+  { num:3, name:'Amazon Jungle', desc:'Amazon orders are rolling in fast. Plus, EDI documents pile up at the desk. Process them or face chargebacks!',
+    channels:['dtc','retail','amazon'], skus:['granola','chips','kombucha','protein'], dur:125, spawnRate:4200, maxCust:7, patience:28, stars:[9,16,25], startStock:6, startCoins:0, newTag:'Amazon + EDI Desk' },
+  { num:4, name:'Wholesale Hustle', desc:'Wholesale accounts want bulk orders. The warehouse is getting hectic. Time to invest in some upgrades.',
+    channels:['dtc','retail','amazon','wholesale'], skus:['granola','chips','kombucha','protein','jerky'], dur:135, spawnRate:3600, maxCust:9, patience:25, stars:[12,20,30], startStock:5, startCoins:0, newTag:'Wholesale Channel' },
+  { num:5, name:'Full Scale', desc:'Every channel, every SKU. Pure chaos. But rumor has it there\'s a robot that can handle all of this...',
+    channels:['dtc','retail','amazon','wholesale'], skus:['granola','chips','kombucha','protein','jerky','oatmilk'], dur:140, spawnRate:3000, maxCust:12, patience:22, stars:[14,24,38], startStock:4, startCoins:0, newTag:'DOSSbot Available!' },
+];
+
+const UPGRADE_LIST = [
+  { id:'speed_shoes',   name:'Speed Shoes',    icon:'\u{1F45F}', desc:'Move 50% faster between stations', cost:30, req:1 },
+  { id:'auto_reorder',  name:'Auto-Reorder',   icon:'\u{1F504}', desc:'Shelves restock when they hit 2', cost:50, req:2 },
+  { id:'quick_pack',    name:'Quick Pack',      icon:'\u{26A1}',  desc:'Grab all items in one click', cost:55, req:2 },
+  { id:'inv_recon',     name:'Inventory Recon', icon:'\u{1F4CA}', desc:'No more stock shrinkage events', cost:45, req:3 },
+  { id:'happy_hour',    name:'Happy Hour',      icon:'\u{1F389}', desc:'Customers are 30% more patient', cost:40, req:3 },
+  { id:'dossbot',       name:'DOSSbot',         icon:'\u{1F916}', desc:'The robot handles everything', cost:150, req:5 },
+];
+
+// ---- LAYOUT CONSTANTS ----
+const HUD_H = 52;
+const FLOOR_COLOR = '#1a1a3a';
+const WALL_COLOR = '#12122a';
+const GRID = 64;
+
+// ---- STATION TYPES ----
+// Entrance (left), Packing Stations (middle), Shelves (right), Shipping Dock (bottom-right), EDI Desk (top-right)
+// We'll compute positions based on canvas size
+
+// ============================================================
+//  GAME OBJECT
+// ============================================================
+const G = {
+  level: 0,
+  coins: 0,
+  shipped: 0,
+  missed: 0,
+  ediDone: 0,
+  ediMissed: 0,
+  totalCoins: 0,
+  upgrades: [],
+  customers: [],
+  shelves: {},        // skuId -> count
+  incoming: {},       // skuId -> {qty, timer}
+  ediDocs: [],
+  player: { x:0, y:0, tx:0, ty:0, carrying:null, carryQty:{}, state:'idle', targetCust:null, busy:false },
+  stations: [],       // packing stations [{x, y, customer:null}]
+  shelfSlots: [],     // [{x, y, skuId, product}]
+  entrance: { x:0, y:0 },
+  shipDock: { x:0, y:0 },
+  ediDesk: { x:0, y:0 },
+  waitQueue: [],      // customers waiting at entrance
+  timeLeft: 0,
+  totalTime: 0,
+  running: false,
+  spawnTimer: 0,
+  shrinkTimer: 0,
+  custIdSeq: 0,
+  ediIdSeq: 0,
+  dossbotOn: false,
+  dossbotTimer: 0,
+  clickTargets: [],   // for hit detection [{x,y,w,h,type,data}]
+  animations: [],     // floating text etc.
+  lastTime: 0,
+
+  // ------ SETUP ------
+  begin() {
+    $('title-overlay').classList.add('hidden');
+    this.level = 0;
+    this.coins = 35;
+    this.upgrades = [];
+    this.showIntro();
+  },
+
+  showIntro() {
+    const L = LEVEL_CFG[this.level];
+    $('intro-title').textContent = `Level ${L.num}: ${L.name}`;
+    $('intro-desc').textContent = L.desc;
+    const tag = $('intro-new');
+    if (L.newTag) { tag.style.display = 'inline-block'; tag.textContent = 'NEW: ' + L.newTag; }
+    else tag.style.display = 'none';
+    $('intro-overlay').classList.remove('hidden');
+  },
+
+  playLevel() {
+    $('intro-overlay').classList.add('hidden');
+    $('hud').style.display = 'flex';
+    this.initLevel();
+    this.running = true;
+    this.lastTime = performance.now();
+    requestAnimationFrame(t => this.loop(t));
+  },
+
+  initLevel() {
+    const L = LEVEL_CFG[this.level];
+    this.shipped = 0;
+    this.missed = 0;
+    this.ediDone = 0;
+    this.ediMissed = 0;
+    this.totalCoins = 0;
+    this.customers = [];
+    this.waitQueue = [];
+    this.ediDocs = [];
+    this.timeLeft = L.dur;
+    this.totalTime = L.dur;
+    this.spawnTimer = 2;
+    this.shrinkTimer = 18;
+    this.custIdSeq = 0;
+    this.ediIdSeq = 0;
+    this.dossbotOn = false;
+    this.dossbotTimer = 0;
+    this.animations = [];
+    this.coins += L.startCoins;
+
+    // Stock
+    this.shelves = {};
+    this.incoming = {};
+    L.skus.forEach(id => { this.shelves[id] = L.startStock; this.incoming[id] = null; });
+
+    // Layout
+    this.computeLayout();
+
+    // Player start
+    this.player = {
+      x: this.entrance.x, y: this.entrance.y,
+      tx: this.entrance.x, ty: this.entrance.y,
+      carrying: null, carryQty: {}, state: 'idle', targetCust: null, busy: false,
+    };
+
+    this.updateHUD();
+  },
+
+  computeLayout() {
+    const L = LEVEL_CFG[this.level];
+    const cx = W / 2, cy = (H + HUD_H) / 2;
+
+    // Entrance - left side
+    this.entrance = { x: 80, y: cy };
+
+    // Packing stations - center area, 2 columns
+    this.stations = [];
+    const stCount = Math.min(L.maxCust, 8);
+    const cols = 2;
+    const rows = Math.ceil(stCount / cols);
+    const stW = 100, stH = 90;
+    const startX = W * 0.3;
+    const startY = HUD_H + 80;
+    for (let i = 0; i < stCount; i++) {
+      const col = i % cols, row = Math.floor(i / cols);
+      this.stations.push({
+        x: startX + col * (stW + 40),
+        y: startY + row * (stH + 20),
+        customer: null,
+      });
+    }
+
+    // Shelves - right side
+    this.shelfSlots = [];
+    const shelfX = W * 0.72;
+    L.skus.forEach((skuId, i) => {
+      const prod = PRODUCTS.find(p => p.id === skuId);
+      this.shelfSlots.push({
+        x: shelfX + (i % 2) * 110,
+        y: HUD_H + 80 + Math.floor(i / 2) * 100,
+        skuId, product: prod,
+      });
+    });
+
+    // Ship dock - bottom center
+    this.shipDock = { x: W * 0.5, y: H - 70 };
+
+    // EDI desk - top right
+    this.ediDesk = { x: W - 120, y: HUD_H + 80 };
+  },
+
+  has(id) { return this.upgrades.includes(id); },
+
+  // ------ GAME LOOP ------
+  loop(now) {
+    if (!this.running) return;
+    const dt = Math.min((now - this.lastTime) / 1000, 0.1);
+    this.lastTime = now;
+
+    this.update(dt);
+    this.draw();
+
+    requestAnimationFrame(t => this.loop(t));
+  },
+
+  update(dt) {
+    const L = LEVEL_CFG[this.level];
+
+    // Timer
+    this.timeLeft -= dt;
+    if (this.timeLeft <= 0) { this.timeLeft = 0; this.endLevel(); return; }
+
+    // Spawn customers
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      this.spawnTimer = L.spawnRate / 1000;
+      this.spawnCustomer();
+    }
+
+    // Spawn EDI (level 3+)
+    if (this.level >= 2) {
+      if (!this._ediTimer) this._ediTimer = 8;
+      this._ediTimer -= dt;
+      if (this._ediTimer <= 0) {
+        this._ediTimer = L.spawnRate / 1000 * 2.5;
+        this.spawnEdi();
+      }
+    }
+
+    // Shrinkage (level 4+, no recon)
+    if (this.level >= 3 && !this.has('inv_recon')) {
+      this.shrinkTimer -= dt;
+      if (this.shrinkTimer <= 0) {
+        this.shrinkTimer = 16;
+        this.doShrink();
+      }
+    }
+
+    // Auto reorder
+    if (this.has('auto_reorder')) {
+      L.skus.forEach(id => {
+        if (this.shelves[id] <= 2 && !this.incoming[id]) {
+          const cost = 8;
+          if (this.coins >= cost) { this.coins -= cost; this.startRestock(id); }
+        }
+      });
+    }
+
+    // Customer patience
+    this.customers.forEach(c => {
+      if (c.state !== 'gone') {
+        c.patience -= dt;
+        if (c.patience <= 0) {
+          c.state = 'gone';
+          this.missed++;
+          this.coins = Math.max(0, this.coins - c.penalty);
+          this.addAnim(c.x, c.y - 30, `-${c.penalty}`, '#e17055');
+          this.toast('Customer left angry!', 'bad');
+          // free station
+          const st = this.stations.find(s => s.customer === c);
+          if (st) st.customer = null;
+          // if player was targeting this customer
+          if (this.player.targetCust === c) {
+            this.player.state = 'idle';
+            this.player.targetCust = null;
+            this.player.carrying = null;
+            this.player.carryQty = {};
+          }
+        }
+      }
+    });
+    this.customers = this.customers.filter(c => c.state !== 'gone');
+
+    // EDI timeout
+    this.ediDocs = this.ediDocs.filter(e => {
+      e.timer -= dt;
+      if (e.timer <= 0) {
+        this.ediMissed++;
+        this.coins = Math.max(0, this.coins - 5);
+        this.addAnim(this.ediDesk.x, this.ediDesk.y - 20, '-5', '#e17055');
+        return false;
+      }
+      return true;
+    });
+
+    // Incoming shipments
+    L.skus.forEach(id => {
+      if (this.incoming[id]) {
+        this.incoming[id].timer -= dt;
+        if (this.incoming[id].timer <= 0) {
+          this.shelves[id] += this.incoming[id].qty;
+          this.addAnim(
+            this.shelfSlots.find(s => s.skuId === id).x,
+            this.shelfSlots.find(s => s.skuId === id).y - 20,
+            `+${this.incoming[id].qty}`, '#00b894');
+          this.incoming[id] = null;
+        }
+      }
+    });
+
+    // Move player
+    this.movePlayer(dt);
+
+    // DOSSbot AI
+    if (this.dossbotOn) this.dossbotTick(dt);
+
+    // Animations
+    this.animations.forEach(a => { a.t += dt; a.y -= 40 * dt; });
+    this.animations = this.animations.filter(a => a.t < 1.2);
+
+    this.updateHUD();
+  },
+
+  movePlayer(dt) {
+    const p = this.player;
+    const speed = this.has('speed_shoes') ? 400 : 260;
+    const dx = p.tx - p.x, dy = p.ty - p.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if (dist > 4) {
+      p.x += (dx / dist) * speed * dt;
+      p.y += (dy / dist) * speed * dt;
+    } else {
+      p.x = p.tx; p.y = p.ty;
+      // Arrived at target
+      if (p.state === 'going_to_seat') this.arriveAtSeat();
+      else if (p.state === 'going_to_shelf') this.arriveAtShelf();
+      else if (p.state === 'going_to_deliver') this.arriveAtDeliver();
+      else if (p.state === 'going_to_ship') this.arriveAtShip();
+      else if (p.state === 'going_to_edi') this.arriveAtEdi();
+      else if (p.state === 'going_to_restock') this.arriveAtRestock();
+    }
+  },
+
+  // ------ CUSTOMER ------
+  spawnCustomer() {
+    const L = LEVEL_CFG[this.level];
+    if (this.customers.length >= L.maxCust) return;
+
+    const ch = L.channels[Math.floor(Math.random() * L.channels.length)];
+    const cd = CHANNEL_DATA[ch];
+    const numItems = ch === 'wholesale' ? 3 : ch === 'retail' ? 2 : Math.random() > 0.6 ? 2 : 1;
+    const items = {};
+    const pool = [...L.skus];
+    for (let i = 0; i < Math.min(numItems, pool.length); i++) {
+      const idx = Math.floor(Math.random() * pool.length);
+      const skuId = pool.splice(idx, 1)[0];
+      items[skuId] = ch === 'wholesale' ? Math.floor(Math.random() * 3) + 2 : Math.floor(Math.random() * 2) + 1;
+    }
+    const totalQty = Object.values(items).reduce((a,b) => a + b, 0);
+    const mult = ch === 'wholesale' ? 1.5 : ch === 'retail' ? 1.3 : ch === 'amazon' ? 1.2 : 1;
+    const reward = Math.round(totalQty * 5 * mult);
+    const basePat = L.patience * (this.has('happy_hour') ? 1.3 : 1);
+
+    this.customers.push({
+      id: ++this.custIdSeq,
+      channel: ch, channelName: cd.name, channelColor: cd.color, channelEmoji: cd.emoji,
+      items, reward, penalty: Math.round(reward * 0.3),
+      patience: basePat, maxPatience: basePat,
+      state: 'waiting',  // waiting -> seated -> ordered -> ready -> gone
+      x: this.entrance.x, y: this.entrance.y + this.waitQueue.length * 50,
+      orderKnown: false,
+    });
+    this.waitQueue.push(this.customers[this.customers.length - 1]);
+  },
+
+  // ------ PLAYER ACTIONS (click-driven) ------
+  handleClick(mx, my) {
+    if (!this.running || this.dossbotOn) return;
+    const p = this.player;
+    if (p.state !== 'idle') return; // busy
+
+    // Check: click on waiting customer -> seat them
+    for (const c of this.waitQueue) {
+      if (this.hitCircle(mx, my, c.x, c.y, 30)) {
+        const openStation = this.stations.find(s => !s.customer);
+        if (!openStation) { this.toast('No open stations!', 'warn'); return; }
+        p.state = 'going_to_seat';
+        p.targetCust = c;
+        p.targetStation = openStation;
+        p.tx = c.x; p.ty = c.y;
+        return;
+      }
+    }
+
+    // Check: click on seated customer (ordered state) -> go take order / deliver
+    for (const st of this.stations) {
+      if (!st.customer) continue;
+      if (this.hitRect(mx, my, st.x - 45, st.y - 40, 90, 80)) {
+        const c = st.customer;
+        if (c.state === 'seated') {
+          // Take order
+          p.state = 'going_to_deliver'; // go to station to take order
+          p.targetCust = c;
+          p.tx = st.x; p.ty = st.y;
+          p._action = 'take_order';
+          return;
+        }
+        if (c.state === 'ready') {
+          // Already carrying their stuff? deliver
+          if (p.carrying === c.id) {
+            p.state = 'going_to_deliver';
+            p.targetCust = c;
+            p.tx = st.x; p.ty = st.y;
+            p._action = 'deliver';
+            return;
+          }
+        }
+        if (c.state === 'ordered') {
+          // Need to go grab from shelves first
+          // figure out what's needed
+          p.targetCust = c;
+          p.carrying = c.id;
+          p.carryQty = {};
+          Object.keys(c.items).forEach(k => p.carryQty[k] = 0);
+          this.goToNextShelf();
+          return;
+        }
+      }
+    }
+
+    // Check: click on shelf -> restock
+    for (const sl of this.shelfSlots) {
+      if (this.hitRect(mx, my, sl.x - 40, sl.y - 40, 80, 80)) {
+        if (!this.incoming[sl.skuId]) {
+          const cost = 8;
+          if (this.coins >= cost) {
+            this.coins -= cost;
+            this.startRestock(sl.skuId);
+          } else {
+            this.toast('Not enough coins!', 'bad');
+          }
+        }
+        return;
+      }
+    }
+
+    // Check: click on EDI desk
+    if (this.level >= 2 && this.ediDocs.length > 0) {
+      if (this.hitRect(mx, my, this.ediDesk.x - 50, this.ediDesk.y - 40, 100, 80)) {
+        p.state = 'going_to_edi';
+        p.tx = this.ediDesk.x;
+        p.ty = this.ediDesk.y;
+        return;
+      }
+    }
+
+    // Check: click on ship dock while carrying
+    if (p.carrying) {
+      if (this.hitRect(mx, my, this.shipDock.x - 50, this.shipDock.y - 30, 100, 60)) {
+        p.state = 'going_to_ship';
+        p.tx = this.shipDock.x;
+        p.ty = this.shipDock.y;
+        return;
+      }
+    }
+  },
+
+  goToNextShelf() {
+    const p = this.player;
+    const c = this.customers.find(cu => cu.id === p.carrying);
+    if (!c) { p.state = 'idle'; return; }
+
+    // Find next item we still need
+    for (const skuId of Object.keys(c.items)) {
+      const needed = c.items[skuId] - (p.carryQty[skuId] || 0);
+      if (needed > 0) {
+        const slot = this.shelfSlots.find(s => s.skuId === skuId);
+        if (slot) {
+          p.state = 'going_to_shelf';
+          p.tx = slot.x; p.ty = slot.y;
+          p._targetSku = skuId;
+          return;
+        }
+      }
+    }
+
+    // All items collected, go deliver
+    const st = this.stations.find(s => s.customer === c);
+    if (st) {
+      c.state = 'ready';
+      p.state = 'going_to_deliver';
+      p.targetCust = c;
+      p.tx = st.x; p.ty = st.y;
+      p._action = 'deliver';
+    }
+  },
+
+  arriveAtSeat() {
+    const p = this.player;
+    const c = p.targetCust;
+    const st = p.targetStation;
+    if (!c || !st) { p.state = 'idle'; return; }
+
+    // Remove from wait queue
+    this.waitQueue = this.waitQueue.filter(w => w !== c);
+    // Seat customer
+    c.state = 'seated';
+    c.x = st.x; c.y = st.y;
+    st.customer = c;
+    // Reposition remaining waiters
+    this.waitQueue.forEach((w, i) => { w.y = this.entrance.y + i * 50; });
+
+    p.state = 'idle';
+    p.targetCust = null;
+    p.targetStation = null;
+  },
+
+  arriveAtShelf() {
+    const p = this.player;
+    const skuId = p._targetSku;
+    const c = this.customers.find(cu => cu.id === p.carrying);
+    if (!c) { p.state = 'idle'; return; }
+
+    const needed = c.items[skuId] - (p.carryQty[skuId] || 0);
+    if (this.shelves[skuId] <= 0) {
+      this.toast(`Out of ${PRODUCTS.find(pr => pr.id === skuId).name}!`, 'bad');
+      // Skip this item, try next
+      p.carryQty[skuId] = p.carryQty[skuId] || 0; // leave at 0
+      this.goToNextShelf();
+      return;
+    }
+
+    if (this.has('quick_pack')) {
+      const grab = Math.min(needed, this.shelves[skuId]);
+      this.shelves[skuId] -= grab;
+      p.carryQty[skuId] = (p.carryQty[skuId] || 0) + grab;
+    } else {
+      const grab = Math.min(needed, this.shelves[skuId]);
+      this.shelves[skuId] -= grab;
+      p.carryQty[skuId] = (p.carryQty[skuId] || 0) + grab;
+    }
+
+    this.goToNextShelf();
+  },
+
+  arriveAtDeliver() {
+    const p = this.player;
+    const c = p.targetCust;
+    if (!c) { p.state = 'idle'; return; }
+
+    if (p._action === 'take_order') {
+      c.state = 'ordered';
+      c.orderKnown = true;
+      p.state = 'idle';
+      p._action = null;
+      p.targetCust = null;
+      return;
+    }
+
+    if (p._action === 'deliver') {
+      // Check all items present
+      const allGood = Object.keys(c.items).every(skuId => (p.carryQty[skuId] || 0) >= c.items[skuId]);
+      if (allGood) {
+        // Ship it! Go to dock
+        p.state = 'going_to_ship';
+        p.tx = this.shipDock.x;
+        p.ty = this.shipDock.y;
+      } else {
+        this.toast('Missing items! Check shelves.', 'warn');
+        // drop off what we have and free player
+        p.state = 'idle';
+        p.carrying = null;
+        p.carryQty = {};
+        c.state = 'ordered'; // back to ordered
+      }
+      p._action = null;
+      return;
+    }
+
+    p.state = 'idle';
+  },
+
+  arriveAtShip() {
+    const p = this.player;
+    const c = this.customers.find(cu => cu.id === p.carrying);
+    if (!c) { p.state = 'idle'; p.carrying = null; return; }
+
+    this.coins += c.reward;
+    this.totalCoins += c.reward;
+    this.shipped++;
+    this.addAnim(this.shipDock.x, this.shipDock.y - 30, `+${c.reward}`, '#ffd700');
+
+    // Remove customer
+    c.state = 'gone';
+    const st = this.stations.find(s => s.customer === c);
+    if (st) st.customer = null;
+    this.customers = this.customers.filter(cu => cu !== c);
+
+    p.carrying = null;
+    p.carryQty = {};
+    p.targetCust = null;
+    p.state = 'idle';
+  },
+
+  arriveAtEdi() {
+    if (this.ediDocs.length > 0) {
+      this.ediDocs.shift();
+      this.ediDone++;
+      this.coins += 3;
+      this.totalCoins += 3;
+      this.addAnim(this.ediDesk.x, this.ediDesk.y - 20, '+3', '#ffd700');
+    }
+    this.player.state = 'idle';
+  },
+
+  startRestock(skuId) {
+    const speed = this.has('speed_shoes') ? 3.5 : 6;
+    this.incoming[skuId] = { qty: 8, timer: speed };
+    this.toast(`${PRODUCTS.find(p => p.id === skuId).icon} Restock ordered`, 'good');
+  },
+
+  doShrink() {
+    const L = LEVEL_CFG[this.level];
+    const skuId = L.skus[Math.floor(Math.random() * L.skus.length)];
+    const loss = Math.floor(Math.random() * 2) + 1;
+    this.shelves[skuId] = Math.max(0, this.shelves[skuId] - loss);
+    const sl = this.shelfSlots.find(s => s.skuId === skuId);
+    if (sl) this.addAnim(sl.x, sl.y - 20, `-${loss}`, '#e17055');
+    this.toast('Stock shrinkage!', 'warn');
+  },
+
+  spawnEdi() {
+    if (this.ediDocs.length >= 4) return;
+    this.ediDocs.push({ id: ++this.ediIdSeq, timer: 22, maxTimer: 22 });
+  },
+
+  // ------ DOSSBOT ------
+  dossbotTick(dt) {
+    this.dossbotTimer += dt;
+    if (this.dossbotTimer < 0.6) return;
+    this.dossbotTimer = 0;
+
+    const p = this.player;
+    if (p.state !== 'idle') return;
+
+    // Process EDI
+    if (this.ediDocs.length > 0) {
+      p.state = 'going_to_edi';
+      p.tx = this.ediDesk.x; p.ty = this.ediDesk.y;
+      return;
+    }
+
+    // Seat waiting customers
+    if (this.waitQueue.length > 0) {
+      const openSt = this.stations.find(s => !s.customer);
+      if (openSt) {
+        p.state = 'going_to_seat';
+        p.targetCust = this.waitQueue[0];
+        p.targetStation = openSt;
+        p.tx = this.waitQueue[0].x; p.ty = this.waitQueue[0].y;
+        return;
+      }
+    }
+
+    // Take orders from seated
+    const seated = this.stations.find(s => s.customer && s.customer.state === 'seated');
+    if (seated) {
+      p.state = 'going_to_deliver';
+      p.targetCust = seated.customer;
+      p.tx = seated.x; p.ty = seated.y;
+      p._action = 'take_order';
+      return;
+    }
+
+    // Fulfill ordered customers
+    const ordered = this.stations.find(s => s.customer && s.customer.state === 'ordered');
+    if (ordered) {
+      const c = ordered.customer;
+      p.targetCust = c;
+      p.carrying = c.id;
+      p.carryQty = {};
+      Object.keys(c.items).forEach(k => p.carryQty[k] = 0);
+      this.goToNextShelf();
+      return;
+    }
+
+    // Restock low shelves
+    const L = LEVEL_CFG[this.level];
+    for (const skuId of L.skus) {
+      if (this.shelves[skuId] <= 3 && !this.incoming[skuId] && this.coins >= 8) {
+        this.coins -= 8;
+        this.startRestock(skuId);
+        return;
+      }
+    }
+  },
+
+  // ------ LEVEL END ------
+  endLevel() {
+    this.running = false;
+    $('hud').style.display = 'none';
+    this._ediTimer = null;
+
+    const L = LEVEL_CFG[this.level];
+    let stars = 0;
+    if (this.shipped >= L.stars[0]) stars = 1;
+    if (this.shipped >= L.stars[1]) stars = 2;
+    if (this.shipped >= L.stars[2]) stars = 3;
+    if (this.dossbotOn) stars = 3;
+
+    if (stars === 0) {
+      $('go-title').textContent = 'Supply Chain Meltdown!';
+      $('go-desc').textContent = `You shipped ${this.shipped} orders but needed ${L.stars[0]}. Try again!`;
+      $('gameover-overlay').classList.remove('hidden');
+      return;
+    }
+
+    $('res-title').textContent = this.dossbotOn ? 'DOSSbot Wins!' : `Level ${L.num} Complete!`;
+    $('res-stars').textContent = '\u2B50'.repeat(stars) + '\u2606'.repeat(3 - stars);
+    $('res-stats').innerHTML =
+      `Orders Shipped: <strong>${this.shipped}</strong><br>` +
+      `Orders Missed: <strong>${this.missed}</strong><br>` +
+      `EDI Processed: <strong>${this.ediDone}</strong><br>` +
+      `Coins Earned: <strong>${this.totalCoins}</strong>`;
+    $('results-overlay').classList.remove('hidden');
+  },
+
+  showShop() {
+    $('results-overlay').classList.add('hidden');
+    if (this.level >= LEVEL_CFG.length - 1) {
+      $('go-title').textContent = 'You Beat DOSS Dash!';
+      $('go-title').style.color = '#ffd700';
+      $('go-desc').textContent = this.dossbotOn
+        ? 'DOSSbot now runs your supply chain with a perfect 3-star score. Time to launch another brand!'
+        : 'You conquered every channel and SKU. Your CPG empire is unstoppable!';
+      $('gameover-overlay').classList.remove('hidden');
+      return;
+    }
+    $('shop-coins').textContent = this.coins;
+    this.renderShop();
+    $('shop-overlay').classList.remove('hidden');
+  },
+
+  renderShop() {
+    const nextLvl = this.level + 2;
+    $('shop-grid').innerHTML = UPGRADE_LIST.map(u => {
+      const owned = this.has(u.id);
+      const locked = nextLvl < u.req;
+      let cls = 'shop-card';
+      if (owned) cls += ' owned';
+      else if (locked) cls += ' locked';
+      return `<div class="${cls}" onclick="${owned || locked ? '' : `G.buyUpgrade('${u.id}')`}">
+        <div class="s-icon">${u.icon}</div>
+        <div class="s-name">${u.name}</div>
+        <div class="s-desc">${u.desc}</div>
+        <div class="s-cost">${owned ? 'OWNED' : locked ? 'Unlocks Lvl '+u.req : u.cost+' coins'}</div>
+      </div>`;
+    }).join('');
+  },
+
+  buyUpgrade(id) {
+    const u = UPGRADE_LIST.find(u => u.id === id);
+    if (this.has(id) || this.coins < u.cost) { this.toast('Not enough coins!', 'bad'); return; }
+    this.coins -= u.cost;
+    this.upgrades.push(id);
+    $('shop-coins').textContent = this.coins;
+    this.renderShop();
+    this.toast(`Bought ${u.name}!`, 'good');
+  },
+
+  nextLevel() {
+    $('shop-overlay').classList.add('hidden');
+    this.level++;
+    this.showIntro();
+  },
+
+  // ------ DRAWING ------
+  draw() {
+    const ctx = CTX;
+    ctx.clearRect(0, 0, W, H);
+
+    // Floor
+    ctx.fillStyle = FLOOR_COLOR;
+    ctx.fillRect(0, HUD_H, W, H - HUD_H);
+
+    // Grid lines (subtle)
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += GRID) { ctx.beginPath(); ctx.moveTo(x, HUD_H); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = HUD_H; y < H; y += GRID) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    // Entrance
+    this.drawZone(this.entrance.x, this.entrance.y, 60, 40, 'ENTRANCE', '#6c5ce7');
+
+    // Waiting customers
+    this.waitQueue.forEach((c, i) => {
+      this.drawCustomer(this.entrance.x, this.entrance.y + 50 + i * 45, c, true);
+    });
+
+    // Packing stations
+    this.stations.forEach(st => {
+      ctx.fillStyle = st.customer ? 'rgba(108,92,231,0.15)' : 'rgba(255,255,255,0.04)';
+      this.roundRect(st.x - 45, st.y - 40, 90, 80, 10, true, true);
+      ctx.strokeStyle = st.customer ? '#6c5ce740' : '#ffffff10';
+      ctx.lineWidth = 2;
+      this.roundRect(st.x - 45, st.y - 40, 90, 80, 10, false, true);
+
+      if (st.customer) {
+        this.drawCustomer(st.x, st.y, st.customer, false);
+      } else {
+        ctx.fillStyle = '#ffffff15';
+        ctx.font = '11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('OPEN', st.x, st.y + 4);
+      }
+    });
+
+    // Shelves
+    this.shelfSlots.forEach(sl => {
+      const stock = this.shelves[sl.skuId] || 0;
+      const inc = this.incoming[sl.skuId];
+      ctx.fillStyle = stock === 0 ? 'rgba(214,48,49,0.15)' : stock <= 3 ? 'rgba(225,112,85,0.12)' : 'rgba(255,255,255,0.06)';
+      this.roundRect(sl.x - 40, sl.y - 40, 80, 80, 10, true, false);
+      ctx.strokeStyle = stock === 0 ? '#d6303180' : stock <= 3 ? '#e1705540' : '#ffffff10';
+      ctx.lineWidth = 2;
+      this.roundRect(sl.x - 40, sl.y - 40, 80, 80, 10, false, true);
+
+      ctx.font = '24px serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(sl.product.icon, sl.x, sl.y - 6);
+
+      ctx.font = 'bold 18px Inter, sans-serif';
+      ctx.fillStyle = stock === 0 ? '#d63031' : stock <= 3 ? '#e17055' : '#fff';
+      ctx.fillText(stock, sl.x, sl.y + 18);
+
+      ctx.font = '9px Inter, sans-serif';
+      ctx.fillStyle = '#888';
+      ctx.fillText(sl.product.name, sl.x, sl.y + 32);
+
+      if (inc) {
+        ctx.font = '9px Inter, sans-serif';
+        ctx.fillStyle = '#a29bfe';
+        ctx.fillText(`+${inc.qty} incoming`, sl.x, sl.y - 28);
+      }
+    });
+
+    // Ship dock
+    this.drawZone(this.shipDock.x, this.shipDock.y, 80, 40, '\u{1F69A} SHIP DOCK', '#00b894');
+
+    // EDI Desk
+    if (this.level >= 2) {
+      const ediCount = this.ediDocs.length;
+      this.drawZone(this.ediDesk.x, this.ediDesk.y, 80, 50,
+        `\u{1F4C4} EDI (${ediCount})`, ediCount > 0 ? '#fdcb6e' : '#555');
+      if (ediCount > 0) {
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.fillStyle = '#fdcb6e';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${Math.ceil(this.ediDocs[0].timer)}s`, this.ediDesk.x, this.ediDesk.y + 32);
+      }
+    }
+
+    // Player
+    this.drawPlayer();
+
+    // DOSSbot indicator
+    if (this.dossbotOn) {
+      ctx.font = '14px Inter, sans-serif';
+      ctx.fillStyle = '#a29bfe';
+      ctx.textAlign = 'center';
+      ctx.fillText('\u{1F916} DOSSbot Active', W / 2, H - 16);
+    }
+
+    // Floating anims
+    this.animations.forEach(a => {
+      ctx.font = 'bold 16px Inter, sans-serif';
+      ctx.fillStyle = a.color;
+      ctx.globalAlpha = 1 - a.t / 1.2;
+      ctx.textAlign = 'center';
+      ctx.fillText(a.text, a.x, a.y);
+      ctx.globalAlpha = 1;
+    });
+  },
+
+  drawZone(x, y, w, h, label, color) {
+    const ctx = CTX;
+    ctx.fillStyle = color + '20';
+    this.roundRect(x - w/2, y - h/2, w, h, 8, true, false);
+    ctx.strokeStyle = color + '60';
+    ctx.lineWidth = 2;
+    this.roundRect(x - w/2, y - h/2, w, h, 8, false, true);
+    ctx.font = 'bold 10px Inter, sans-serif';
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.fillText(label, x, y + 4);
+  },
+
+  drawCustomer(x, y, c, inQueue) {
+    const ctx = CTX;
+    // Body circle
+    ctx.beginPath();
+    ctx.arc(x, y - 8, 16, 0, Math.PI * 2);
+    ctx.fillStyle = c.channelColor;
+    ctx.fill();
+
+    // Channel emoji
+    ctx.font = '16px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(c.channelEmoji, x, y - 3);
+
+    // Patience bar
+    const pct = c.patience / c.maxPatience;
+    const barW = 30;
+    ctx.fillStyle = '#333';
+    ctx.fillRect(x - barW/2, y + 12, barW, 4);
+    ctx.fillStyle = pct > 0.5 ? '#00b894' : pct > 0.25 ? '#fdcb6e' : '#e17055';
+    ctx.fillRect(x - barW/2, y + 12, barW * pct, 4);
+
+    // Order bubble (if ordered or ready)
+    if (!inQueue && c.orderKnown) {
+      const items = Object.entries(c.items);
+      const bx = x + 24, by = y - 30;
+      ctx.fillStyle = 'rgba(30,30,70,0.9)';
+      this.roundRect(bx, by, items.length * 28 + 8, 28, 6, true, false);
+      ctx.strokeStyle = c.state === 'ready' ? '#00b894' : '#555';
+      ctx.lineWidth = 1;
+      this.roundRect(bx, by, items.length * 28 + 8, 28, 6, false, true);
+      items.forEach(([skuId, qty], i) => {
+        const prod = PRODUCTS.find(p => p.id === skuId);
+        ctx.font = '13px serif';
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.fillText(prod.icon, bx + 14 + i * 28, by + 15);
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.fillText('x' + qty, bx + 14 + i * 28, by + 25);
+      });
+    }
+  },
+
+  drawPlayer() {
+    const p = this.player;
+    const ctx = CTX;
+
+    // Shadow
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + 14, 14, 5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fill();
+
+    // Body
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 4, 18, 0, Math.PI * 2);
+    ctx.fillStyle = this.dossbotOn ? '#a29bfe' : '#6c5ce7';
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Icon
+    ctx.font = '18px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(this.dossbotOn ? '\u{1F916}' : '\u{1F3C3}', p.x, p.y + 2);
+
+    // Carrying indicator
+    if (p.carrying) {
+      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.fillStyle = '#ffd700';
+      ctx.fillText('\u{1F4E6}', p.x + 16, p.y - 18);
+    }
+  },
+
+  roundRect(x, y, w, h, r, fill, stroke) {
+    const ctx = CTX;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    if (fill) ctx.fill();
+    if (stroke) ctx.stroke();
+  },
+
+  // ------ HUD ------
+  updateHUD() {
+    $('h-lvl').textContent = `Level ${LEVEL_CFG[this.level].num}`;
+    $('h-coins').textContent = this.coins;
+    $('h-shipped').textContent = this.shipped;
+    const m = Math.floor(this.timeLeft / 60), s = Math.floor(this.timeLeft % 60);
+    $('h-time').textContent = `${m}:${s.toString().padStart(2, '0')}`;
+    $('time-bar').style.width = (this.timeLeft / this.totalTime * 100) + '%';
+
+    const L = LEVEL_CFG[this.level];
+    document.querySelectorAll('#h-stars span').forEach((el, i) => {
+      el.classList.toggle('on', this.shipped >= L.stars[i]);
+    });
+  },
+
+  // ------ HELPERS ------
+  hitCircle(mx, my, cx, cy, r) { return (mx-cx)**2 + (my-cy)**2 < r*r; },
+  hitRect(mx, my, x, y, w, h) { return mx >= x && mx <= x+w && my >= y && my <= y+h; },
+
+  addAnim(x, y, text, color) { this.animations.push({ x, y, text, color, t: 0 }); },
+
+  toast(msg, type) {
+    const el = document.createElement('div');
+    el.className = 'toast-msg ' + (type || '');
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+  },
+};
+
+// ------ INPUT ------
+CVS.addEventListener('click', e => {
+  const rect = CVS.getBoundingClientRect();
+  G.handleClick(e.clientX - rect.left, e.clientY - rect.top);
+});
+
+// Handle resize for layout
+window.addEventListener('resize', () => {
+  resize();
+  if (G.running) G.computeLayout();
+});
+
+// DOSSbot activation check: if player has dossbot and is on level 5, activate after 3 seconds
+const origPlayLevel = G.playLevel.bind(G);
+G.playLevel = function() {
+  origPlayLevel();
+  if (this.has('dossbot') && this.level === 4) {
+    setTimeout(() => {
+      if (this.running) {
+        this.dossbotOn = true;
+        this.toast('\u{1F916} DOSSbot activated!', 'good');
+      }
+    }, 3000);
+  }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>DOSS Dash</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: #0a0a1a;
+  color: #fff;
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+
+#game-container {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  overflow: hidden;
+}
+
+/* TITLE SCREEN */
+#title-screen {
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, #0a0a2e 0%, #1a0a3e 50%, #0a0a2e 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 100;
+}
+#title-screen h1 {
+  font-size: 4rem; font-weight: 900; letter-spacing: -2px;
+  background: linear-gradient(135deg, #6c5ce7, #a29bfe, #fd79a8);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 0.5rem;
+}
+#title-screen .subtitle {
+  font-size: 1.1rem; color: #a29bfe; margin-bottom: 2rem; opacity: 0.8;
+}
+.btn {
+  padding: 14px 48px; font-size: 1.2rem; font-weight: 700;
+  border: none; border-radius: 12px; cursor: pointer;
+  background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+  color: #fff; transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 4px 20px rgba(108, 92, 231, 0.4);
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(108, 92, 231, 0.6); }
+.btn:active { transform: translateY(1px); }
+
+/* LEVEL INTRO */
+#level-intro {
+  position: absolute; inset: 0;
+  background: rgba(10, 10, 30, 0.95);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 90;
+}
+#level-intro h2 { font-size: 2.5rem; color: #a29bfe; margin-bottom: 0.5rem; }
+#level-intro .level-desc { color: #ccc; font-size: 1rem; margin-bottom: 0.5rem; max-width: 400px; text-align: center; line-height: 1.5; }
+#level-intro .new-badge {
+  background: #fd79a8; color: #fff; padding: 4px 12px; border-radius: 20px;
+  font-size: 0.85rem; font-weight: 700; margin-bottom: 1.5rem;
+}
+
+/* HUD */
+#hud {
+  position: absolute; top: 0; left: 0; right: 0; height: 56px;
+  background: rgba(10, 10, 30, 0.9); border-bottom: 2px solid #2d2d5e;
+  display: none; align-items: center; padding: 0 16px; z-index: 50;
+  backdrop-filter: blur(8px);
+}
+#hud .hud-left, #hud .hud-right { display: flex; align-items: center; gap: 16px; }
+#hud .hud-left { flex: 1; }
+#hud .hud-level { font-weight: 700; color: #a29bfe; font-size: 1rem; }
+.hud-stat { display: flex; align-items: center; gap: 4px; font-size: 0.9rem; }
+.hud-stat .icon { font-size: 1.1rem; }
+.hud-stat .value { font-weight: 700; }
+#timer-bar {
+  position: absolute; bottom: 0; left: 0; height: 3px;
+  background: linear-gradient(90deg, #6c5ce7, #a29bfe);
+  transition: width 0.5s linear;
+}
+.stars { display: flex; gap: 2px; }
+.star { font-size: 1.2rem; opacity: 0.3; }
+.star.earned { opacity: 1; }
+
+/* GAME AREA */
+#game-area {
+  position: absolute; top: 56px; bottom: 0; left: 0; right: 0;
+  display: none;
+  grid-template-columns: 280px 1fr 280px;
+  grid-template-rows: 1fr;
+  gap: 0;
+}
+
+/* LEFT PANEL - Orders */
+#orders-panel {
+  background: rgba(15, 15, 40, 0.95); border-right: 2px solid #2d2d5e;
+  padding: 12px; overflow-y: auto;
+}
+#orders-panel h3 {
+  font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;
+  color: #a29bfe; margin-bottom: 10px;
+}
+.order-card {
+  background: rgba(40, 40, 80, 0.6); border: 1px solid #3d3d7e;
+  border-radius: 10px; padding: 10px; margin-bottom: 8px;
+  cursor: pointer; transition: all 0.2s;
+  position: relative; overflow: hidden;
+}
+.order-card:hover { border-color: #6c5ce7; transform: translateX(3px); }
+.order-card.urgent { border-color: #e17055; animation: pulse-urgent 1s infinite; }
+.order-card .channel-tag {
+  font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;
+  display: inline-block; margin-bottom: 6px;
+}
+.channel-dtc { background: #6c5ce7; }
+.channel-retail { background: #00b894; }
+.channel-amazon { background: #e17055; }
+.channel-wholesale { background: #fdcb6e; color: #333; }
+.order-card .order-items { font-size: 0.85rem; color: #ddd; }
+.order-card .order-coins { font-size: 0.8rem; color: #ffd700; margin-top: 4px; }
+.order-card .order-timer {
+  position: absolute; bottom: 0; left: 0; height: 3px;
+  background: #00b894; border-radius: 0 0 10px 10px;
+  transition: width 0.5s linear;
+}
+.order-card .order-timer.warning { background: #fdcb6e; }
+.order-card .order-timer.critical { background: #e17055; }
+
+@keyframes pulse-urgent {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(225, 112, 85, 0.3); }
+  50% { box-shadow: 0 0 12px 4px rgba(225, 112, 85, 0.3); }
+}
+
+/* CENTER - Warehouse */
+#warehouse {
+  background: rgba(20, 20, 50, 0.5);
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 12px;
+  overflow-y: auto;
+}
+.warehouse-section h3 {
+  font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px;
+  color: #888; margin-bottom: 8px;
+}
+.shelves {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+.shelf {
+  background: rgba(40, 40, 80, 0.5); border: 2px solid #2d2d5e;
+  border-radius: 12px; padding: 12px; text-align: center;
+  transition: all 0.2s; position: relative;
+}
+.shelf .sku-name { font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+.shelf .sku-icon { font-size: 2rem; margin-bottom: 4px; }
+.shelf .stock-count { font-size: 1.4rem; font-weight: 800; }
+.shelf .stock-label { font-size: 0.7rem; color: #888; }
+.shelf.low-stock { border-color: #e17055; }
+.shelf.no-stock { border-color: #d63031; background: rgba(214, 48, 49, 0.1); }
+.shelf .reorder-btn {
+  margin-top: 8px; padding: 4px 12px; font-size: 0.75rem; font-weight: 700;
+  background: #6c5ce7; border: none; border-radius: 6px; color: #fff;
+  cursor: pointer; transition: all 0.15s;
+}
+.shelf .reorder-btn:hover { background: #a29bfe; }
+.shelf .reorder-btn:disabled { background: #444; cursor: not-allowed; }
+.shelf .incoming {
+  font-size: 0.7rem; color: #a29bfe; margin-top: 4px;
+}
+
+/* Fulfillment Zone */
+#fulfillment-zone {
+  min-height: 120px;
+  border: 2px dashed #3d3d7e; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 8px; padding: 16px;
+  transition: all 0.3s;
+}
+#fulfillment-zone.active {
+  border-color: #6c5ce7; background: rgba(108, 92, 231, 0.1);
+}
+#fulfillment-zone .fulfill-prompt { color: #666; font-size: 0.9rem; }
+#fulfillment-zone .active-order {
+  background: rgba(40, 40, 80, 0.8); border-radius: 10px; padding: 12px;
+  width: 100%; text-align: center;
+}
+.fulfill-items { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+.fulfill-item {
+  padding: 6px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 600;
+  cursor: pointer; transition: all 0.15s; border: 2px solid #3d3d7e;
+  background: rgba(40, 40, 80, 0.6);
+}
+.fulfill-item:hover { border-color: #6c5ce7; }
+.fulfill-item.packed { background: #00b894; border-color: #00b894; }
+.fulfill-item.missing { background: #d63031; border-color: #d63031; cursor: not-allowed; }
+.ship-btn {
+  margin-top: 8px; padding: 8px 24px; font-size: 0.9rem; font-weight: 700;
+  background: #00b894; border: none; border-radius: 8px; color: #fff;
+  cursor: pointer; display: none;
+}
+.ship-btn:hover { background: #00cca3; }
+
+/* RIGHT PANEL - EDI & Activity */
+#right-panel {
+  background: rgba(15, 15, 40, 0.95); border-left: 2px solid #2d2d5e;
+  padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+}
+#edi-section h3, #activity-section h3 {
+  font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;
+  color: #a29bfe; margin-bottom: 8px;
+}
+.edi-doc {
+  background: rgba(40, 40, 80, 0.6); border: 1px solid #fdcb6e;
+  border-radius: 8px; padding: 10px; margin-bottom: 6px;
+  cursor: pointer; transition: all 0.2s;
+}
+.edi-doc:hover { border-color: #ffd700; transform: translateX(-3px); }
+.edi-doc .edi-type { font-size: 0.75rem; font-weight: 700; color: #fdcb6e; }
+.edi-doc .edi-desc { font-size: 0.8rem; color: #ccc; margin-top: 2px; }
+.edi-doc .edi-action {
+  margin-top: 6px; padding: 3px 10px; font-size: 0.7rem; font-weight: 700;
+  background: #fdcb6e; color: #333; border: none; border-radius: 4px; cursor: pointer;
+}
+.activity-item {
+  font-size: 0.8rem; color: #aaa; padding: 4px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.activity-item .activity-coins { color: #ffd700; font-weight: 700; }
+.activity-item .activity-fail { color: #e17055; font-weight: 700; }
+
+/* UPGRADE SHOP */
+#upgrade-screen {
+  position: absolute; inset: 0;
+  background: rgba(10, 10, 30, 0.97);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 80;
+}
+#upgrade-screen h2 { font-size: 2rem; color: #ffd700; margin-bottom: 0.3rem; }
+#upgrade-screen .upgrade-subtitle { color: #aaa; margin-bottom: 1.5rem; }
+.upgrades-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px; max-width: 700px; width: 90%; margin-bottom: 1.5rem;
+}
+.upgrade-card {
+  background: rgba(40, 40, 80, 0.6); border: 2px solid #3d3d7e;
+  border-radius: 12px; padding: 16px; text-align: center;
+  cursor: pointer; transition: all 0.2s;
+}
+.upgrade-card:hover { border-color: #6c5ce7; transform: translateY(-3px); }
+.upgrade-card.owned { border-color: #00b894; opacity: 0.7; cursor: default; }
+.upgrade-card.locked { opacity: 0.4; cursor: not-allowed; }
+.upgrade-card .upgrade-icon { font-size: 2rem; margin-bottom: 6px; }
+.upgrade-card .upgrade-name { font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; }
+.upgrade-card .upgrade-desc { font-size: 0.75rem; color: #aaa; margin-bottom: 8px; }
+.upgrade-card .upgrade-cost { color: #ffd700; font-weight: 700; font-size: 0.9rem; }
+.upgrade-card.owned .upgrade-cost { color: #00b894; }
+
+/* LEVEL COMPLETE */
+#level-complete {
+  position: absolute; inset: 0;
+  background: rgba(10, 10, 30, 0.97);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 85;
+}
+#level-complete h2 { font-size: 2.5rem; margin-bottom: 0.5rem; }
+#level-complete .final-stars { font-size: 3rem; margin-bottom: 1rem; }
+#level-complete .stats { color: #aaa; margin-bottom: 1.5rem; text-align: center; line-height: 2; }
+
+/* GAME OVER */
+#game-over {
+  position: absolute; inset: 0;
+  background: rgba(10, 10, 30, 0.97);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 95;
+}
+
+/* DOSSBOT FINALE */
+#dossbot-overlay {
+  position: absolute; inset: 0;
+  background: rgba(10, 10, 30, 0.8);
+  display: none; align-items: center; justify-content: center;
+  z-index: 70; flex-direction: column;
+}
+#dossbot-overlay .bot-icon { font-size: 5rem; animation: bot-bounce 0.6s infinite alternate; }
+#dossbot-overlay .bot-status { font-size: 1.2rem; color: #a29bfe; margin-top: 1rem; }
+@keyframes bot-bounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-15px); }
+}
+
+/* Toast notifications */
+.toast {
+  position: fixed; top: 70px; right: 16px;
+  background: rgba(40, 40, 80, 0.95); border: 1px solid #3d3d7e;
+  border-radius: 10px; padding: 10px 16px; z-index: 200;
+  animation: toast-in 0.3s ease-out;
+  font-size: 0.85rem; max-width: 280px;
+  backdrop-filter: blur(8px);
+}
+.toast.success { border-color: #00b894; }
+.toast.warning { border-color: #fdcb6e; }
+.toast.error { border-color: #e17055; }
+@keyframes toast-in {
+  from { transform: translateX(100px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* Floating text */
+.float-text {
+  position: absolute; font-weight: 800; font-size: 1.2rem; pointer-events: none;
+  animation: float-up 1s ease-out forwards; z-index: 100;
+}
+@keyframes float-up {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-60px); }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  #game-area { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+  #orders-panel, #right-panel { max-height: 30vh; border: none; border-bottom: 2px solid #2d2d5e; }
+  #right-panel { border-top: 2px solid #2d2d5e; border-bottom: none; }
+  #title-screen h1 { font-size: 2.5rem; }
+}
+</style>
+</head>
+<body>
+<div id="game-container">
+  <!-- TITLE SCREEN -->
+  <div id="title-screen">
+    <h1>DOSS DASH</h1>
+    <p class="subtitle">Run your CPG supply chain. Don't let orders slip.</p>
+    <button class="btn" onclick="Game.start()">Start Game</button>
+  </div>
+
+  <!-- LEVEL INTRO -->
+  <div id="level-intro">
+    <h2 id="level-title">Level 1</h2>
+    <p class="level-desc" id="level-desc"></p>
+    <div class="new-badge" id="level-new" style="display:none"></div>
+    <button class="btn" onclick="Game.startLevel()">Let's Go</button>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-left">
+      <span class="hud-level" id="hud-level">Level 1</span>
+      <div class="hud-stat"><span class="icon">&#x1FA99;</span><span class="value" id="hud-coins">0</span></div>
+      <div class="hud-stat"><span class="icon">&#x1F4E6;</span><span class="value" id="hud-fulfilled">0</span></div>
+      <div class="stars" id="hud-stars">
+        <span class="star">&#x2B50;</span>
+        <span class="star">&#x2B50;</span>
+        <span class="star">&#x2B50;</span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-stat"><span class="icon">&#x23F1;</span><span class="value" id="hud-time">2:00</span></div>
+    </div>
+    <div id="timer-bar" style="width:100%"></div>
+  </div>
+
+  <!-- GAME AREA -->
+  <div id="game-area">
+    <div id="orders-panel">
+      <h3>Incoming Orders</h3>
+      <div id="orders-list"></div>
+    </div>
+    <div id="warehouse">
+      <div class="warehouse-section">
+        <h3>Inventory Shelves</h3>
+        <div class="shelves" id="shelves"></div>
+      </div>
+      <div class="warehouse-section">
+        <h3>Fulfillment Zone</h3>
+        <div id="fulfillment-zone">
+          <span class="fulfill-prompt">Click an order to start fulfilling it</span>
+        </div>
+      </div>
+    </div>
+    <div id="right-panel">
+      <div id="edi-section">
+        <h3>EDI Documents</h3>
+        <div id="edi-list"></div>
+      </div>
+      <div id="activity-section">
+        <h3>Activity Feed</h3>
+        <div id="activity-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- UPGRADE SHOP -->
+  <div id="upgrade-screen">
+    <h2>Upgrade Shop</h2>
+    <p class="upgrade-subtitle">Spend coins to power up your supply chain</p>
+    <div class="hud-stat" style="margin-bottom:1rem"><span class="icon">&#x1FA99;</span><span class="value" id="shop-coins">0</span></div>
+    <div class="upgrades-grid" id="upgrades-grid"></div>
+    <button class="btn" onclick="Game.nextLevel()">Next Level</button>
+  </div>
+
+  <!-- LEVEL COMPLETE -->
+  <div id="level-complete">
+    <h2 id="complete-title">Level Complete!</h2>
+    <div class="final-stars" id="final-stars"></div>
+    <div class="stats" id="complete-stats"></div>
+    <button class="btn" onclick="Game.showUpgradeShop()">Continue</button>
+  </div>
+
+  <!-- GAME OVER / WIN -->
+  <div id="game-over">
+    <h2 id="gameover-title" style="font-size:3rem; margin-bottom:1rem;"></h2>
+    <p id="gameover-desc" style="color:#aaa; margin-bottom:1.5rem; text-align:center; max-width:400px; line-height:1.5;"></p>
+    <button class="btn" onclick="location.reload()">Play Again</button>
+  </div>
+
+  <!-- DOSSBOT OVERLAY -->
+  <div id="dossbot-overlay">
+    <div class="bot-icon">&#x1F916;</div>
+    <div class="bot-status" id="bot-status">DOSSbot is taking over...</div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DOSS DASH - Supply Chain Time Management Game
+// ============================================================
+
+const SKUS = [
+  { id: 'granola', name: 'Granola Bars', icon: '\u{1F36B}', reorderCost: 8, reorderQty: 10, reorderTime: 5000 },
+  { id: 'chips', name: 'Veggie Chips', icon: '\u{1F35F}', reorderCost: 6, reorderQty: 8, reorderTime: 4000 },
+  { id: 'kombucha', name: 'Kombucha', icon: '\u{1F375}', reorderCost: 10, reorderQty: 6, reorderTime: 6000 },
+  { id: 'protein', name: 'Protein Bars', icon: '\u{1F4AA}', reorderCost: 12, reorderQty: 8, reorderTime: 5500 },
+  { id: 'jerky', name: 'Turkey Jerky', icon: '\u{1F356}', reorderCost: 14, reorderQty: 6, reorderTime: 7000 },
+  { id: 'oatmilk', name: 'Oat Milk', icon: '\u{1F95B}', reorderCost: 9, reorderQty: 8, reorderTime: 5000 },
+];
+
+const CHANNELS = [
+  { id: 'dtc', name: 'DTC', className: 'channel-dtc' },
+  { id: 'retail', name: 'Retail', className: 'channel-retail' },
+  { id: 'amazon', name: 'Amazon', className: 'channel-amazon' },
+  { id: 'wholesale', name: 'Wholesale', className: 'channel-wholesale' },
+];
+
+const LEVELS = [
+  {
+    num: 1, name: 'Getting Started',
+    desc: 'Welcome to DOSS Dash! You just launched your DTC brand. Fulfill orders by clicking them, packing items, and shipping. Keep your shelves stocked!',
+    channels: ['dtc'], skus: ['granola', 'chips'],
+    duration: 90, orderInterval: 5000, maxOrders: 3, orderTimeout: 30,
+    starThresholds: [3, 6, 10], newMechanic: null,
+    startingStock: 8, startingCoins: 20,
+  },
+  {
+    num: 2, name: 'Retail Expansion',
+    desc: 'A retail chain wants your products! Retail orders are bigger but pay more. Watch your inventory levels closely.',
+    channels: ['dtc', 'retail'], skus: ['granola', 'chips', 'kombucha'],
+    duration: 110, orderInterval: 4500, maxOrders: 5, orderTimeout: 28,
+    starThresholds: [5, 10, 16], newMechanic: 'Retail Channel',
+    startingStock: 6, startingCoins: 0,
+  },
+  {
+    num: 3, name: 'Amazon Jungle',
+    desc: 'You\'re on Amazon now. Orders come fast, and EDI documents need processing or you\'ll face chargebacks. Stay on top of the paperwork!',
+    channels: ['dtc', 'retail', 'amazon'], skus: ['granola', 'chips', 'kombucha', 'protein'],
+    duration: 120, orderInterval: 3800, maxOrders: 7, orderTimeout: 25,
+    starThresholds: [8, 14, 22], newMechanic: 'Amazon + EDI Documents',
+    startingStock: 5, startingCoins: 0,
+  },
+  {
+    num: 4, name: 'Wholesale Hustle',
+    desc: 'Wholesale accounts are knocking. Huge orders, tight margins. Your supply chain is getting complex. Time to consider some upgrades.',
+    channels: ['dtc', 'retail', 'amazon', 'wholesale'], skus: ['granola', 'chips', 'kombucha', 'protein', 'jerky'],
+    duration: 130, orderInterval: 3200, maxOrders: 9, orderTimeout: 22,
+    starThresholds: [10, 18, 28], newMechanic: 'Wholesale Channel',
+    startingStock: 4, startingCoins: 0,
+  },
+  {
+    num: 5, name: 'Full Scale',
+    desc: 'All channels. All SKUs. Maximum chaos. But there\'s a new upgrade in the shop that might just save you...',
+    channels: ['dtc', 'retail', 'amazon', 'wholesale'], skus: ['granola', 'chips', 'kombucha', 'protein', 'jerky', 'oatmilk'],
+    duration: 140, orderInterval: 2800, maxOrders: 12, orderTimeout: 20,
+    starThresholds: [12, 22, 35], newMechanic: 'DOSSbot Available!',
+    startingStock: 3, startingCoins: 0,
+  },
+];
+
+const UPGRADES = [
+  { id: 'speed_picker', name: 'Speed Picker', icon: '\u{26A1}', desc: 'Items auto-pack 2x faster', cost: 30, levelReq: 1 },
+  { id: 'auto_reorder', name: 'Auto-Reorder', icon: '\u{1F504}', desc: 'Auto-orders when stock hits 2', cost: 50, levelReq: 2 },
+  { id: 'barcode_scanner', name: 'Barcode Scanner', icon: '\u{1F4F1}', desc: 'Click to instantly pack all items', cost: 60, levelReq: 2 },
+  { id: 'inventory_recon', name: 'Inventory Recon', icon: '\u{1F4CA}', desc: 'Prevents stock shrinkage events', cost: 45, levelReq: 3 },
+  { id: 'multi_sync', name: 'Multi-Channel Sync', icon: '\u{1F310}', desc: 'Orders show time remaining', cost: 40, levelReq: 3 },
+  { id: 'dossbot', name: 'DOSSbot', icon: '\u{1F916}', desc: 'The robot runs your supply chain', cost: 150, levelReq: 5 },
+];
+
+// ============================================================
+// GAME STATE
+// ============================================================
+const Game = {
+  level: 0,
+  coins: 0,
+  totalCoins: 0,
+  fulfilled: 0,
+  missed: 0,
+  orders: [],
+  stock: {},
+  incoming: {},
+  ownedUpgrades: [],
+  activeOrder: null,
+  packedItems: {},
+  ediDocs: [],
+  ediProcessed: 0,
+  ediMissed: 0,
+  timerInterval: null,
+  orderInterval: null,
+  ediInterval: null,
+  shrinkInterval: null,
+  timeLeft: 0,
+  totalTime: 0,
+  levelActive: false,
+  orderIdCounter: 0,
+  ediIdCounter: 0,
+  dossbotActive: false,
+  dossbotInterval: null,
+
+  // ----------------------------------------------------------
+  // SCREENS
+  // ----------------------------------------------------------
+  start() {
+    document.getElementById('title-screen').style.display = 'none';
+    this.level = 0;
+    this.coins = 30;
+    this.totalCoins = 0;
+    this.ownedUpgrades = [];
+    this.showLevelIntro();
+  },
+
+  showLevelIntro() {
+    const lvl = LEVELS[this.level];
+    document.getElementById('level-intro').style.display = 'flex';
+    document.getElementById('level-title').textContent = `Level ${lvl.num}: ${lvl.name}`;
+    document.getElementById('level-desc').textContent = lvl.desc;
+    const badge = document.getElementById('level-new');
+    if (lvl.newMechanic) {
+      badge.style.display = 'inline-block';
+      badge.textContent = 'NEW: ' + lvl.newMechanic;
+    } else {
+      badge.style.display = 'none';
+    }
+  },
+
+  startLevel() {
+    const lvl = LEVELS[this.level];
+    document.getElementById('level-intro').style.display = 'none';
+    document.getElementById('hud').style.display = 'flex';
+    document.getElementById('game-area').style.display = 'grid';
+
+    // Reset level state
+    this.orders = [];
+    this.activeOrder = null;
+    this.packedItems = {};
+    this.ediDocs = [];
+    this.ediProcessed = 0;
+    this.ediMissed = 0;
+    this.fulfilled = 0;
+    this.missed = 0;
+    this.timeLeft = lvl.duration;
+    this.totalTime = lvl.duration;
+    this.levelActive = true;
+    this.orderIdCounter = 0;
+    this.ediIdCounter = 0;
+    this.dossbotActive = false;
+    this.stock = {};
+    this.incoming = {};
+
+    // Init stock
+    lvl.skus.forEach(skuId => {
+      this.stock[skuId] = lvl.startingStock;
+      this.incoming[skuId] = 0;
+    });
+
+    this.coins += lvl.startingCoins;
+
+    // Update HUD
+    document.getElementById('hud-level').textContent = `Level ${lvl.num}`;
+    this.updateHUD();
+    this.renderShelves();
+    this.renderOrders();
+    this.renderEdi();
+    this.renderFulfillment();
+    this.clearActivity();
+
+    // Start timers
+    this.timerInterval = setInterval(() => this.tick(), 1000);
+    this.orderInterval = setInterval(() => this.spawnOrder(), lvl.orderInterval);
+    if (this.level >= 2) {
+      this.ediInterval = setInterval(() => this.spawnEdi(), lvl.orderInterval * 2.5);
+    }
+    if (this.level >= 3 && !this.hasUpgrade('inventory_recon')) {
+      this.shrinkInterval = setInterval(() => this.shrinkEvent(), 15000);
+    }
+
+    // Spawn first order quickly
+    setTimeout(() => this.spawnOrder(), 1500);
+
+    this.addActivity('Level started! Fulfill orders to earn coins.');
+  },
+
+  tick() {
+    if (!this.levelActive) return;
+    this.timeLeft--;
+    this.updateHUD();
+
+    // Auto-reorder check
+    if (this.hasUpgrade('auto_reorder')) {
+      const lvl = LEVELS[this.level];
+      lvl.skus.forEach(skuId => {
+        if (this.stock[skuId] <= 2 && this.incoming[skuId] === 0) {
+          const sku = SKUS.find(s => s.id === skuId);
+          if (this.coins >= sku.reorderCost) {
+            this.reorder(skuId);
+            this.addActivity(`Auto-reorder: ${sku.name}`);
+          }
+        }
+      });
+    }
+
+    // Check order timeouts
+    this.orders = this.orders.filter(order => {
+      order.timeLeft--;
+      if (order.timeLeft <= 0) {
+        this.missed++;
+        this.addActivity(`Order expired! -${order.penalty} coins`, true);
+        this.coins = Math.max(0, this.coins - order.penalty);
+        if (this.activeOrder && this.activeOrder.id === order.id) {
+          this.activeOrder = null;
+          this.packedItems = {};
+          this.renderFulfillment();
+        }
+        return false;
+      }
+      return true;
+    });
+    this.renderOrders();
+
+    // EDI timeout
+    this.ediDocs = this.ediDocs.filter(doc => {
+      doc.timeLeft--;
+      if (doc.timeLeft <= 0) {
+        this.ediMissed++;
+        this.coins = Math.max(0, this.coins - 5);
+        this.addActivity('EDI chargeback! -5 coins', true);
+        return false;
+      }
+      return true;
+    });
+    this.renderEdi();
+
+    // Level end
+    if (this.timeLeft <= 0) {
+      this.endLevel();
+    }
+  },
+
+  endLevel() {
+    this.levelActive = false;
+    clearInterval(this.timerInterval);
+    clearInterval(this.orderInterval);
+    clearInterval(this.ediInterval);
+    clearInterval(this.shrinkInterval);
+    clearInterval(this.dossbotInterval);
+
+    document.getElementById('hud').style.display = 'none';
+    document.getElementById('game-area').style.display = 'none';
+    document.getElementById('dossbot-overlay').style.display = 'none';
+
+    const lvl = LEVELS[this.level];
+    let stars = 0;
+    if (this.fulfilled >= lvl.starThresholds[0]) stars = 1;
+    if (this.fulfilled >= lvl.starThresholds[1]) stars = 2;
+    if (this.fulfilled >= lvl.starThresholds[2]) stars = 3;
+
+    if (this.dossbotActive) stars = 3;
+
+    document.getElementById('level-complete').style.display = 'flex';
+    document.getElementById('complete-title').textContent =
+      this.dossbotActive ? 'DOSSbot Wins!' : `Level ${lvl.num} Complete!`;
+    document.getElementById('final-stars').textContent =
+      '\u2B50'.repeat(stars) + '\u2606'.repeat(3 - stars);
+    document.getElementById('complete-stats').innerHTML =
+      `Orders Fulfilled: <strong>${this.fulfilled}</strong><br>` +
+      `Orders Missed: <strong>${this.missed}</strong><br>` +
+      `EDI Processed: <strong>${this.ediProcessed}</strong><br>` +
+      `Coins Earned: <strong>${this.totalCoins}</strong>`;
+
+    if (stars === 0) {
+      document.getElementById('level-complete').style.display = 'none';
+      document.getElementById('game-over').style.display = 'flex';
+      document.getElementById('gameover-title').textContent = 'Supply Chain Meltdown!';
+      document.getElementById('gameover-desc').textContent =
+        `You only fulfilled ${this.fulfilled} orders. You need at least ${lvl.starThresholds[0]} to pass. Try again!`;
+    }
+  },
+
+  showUpgradeShop() {
+    document.getElementById('level-complete').style.display = 'none';
+
+    // Check if game is won
+    if (this.level >= LEVELS.length - 1) {
+      document.getElementById('game-over').style.display = 'flex';
+      document.getElementById('gameover-title').textContent = 'You Beat DOSS Dash!';
+      document.getElementById('gameover-desc').textContent =
+        this.dossbotActive
+          ? 'DOSSbot is now running your supply chain with a perfect 3-star score. Your CPG brand is fully automated. Time to launch another brand!'
+          : 'You survived all 5 levels of supply chain chaos. Your CPG brand is thriving across every channel!';
+      return;
+    }
+
+    document.getElementById('upgrade-screen').style.display = 'flex';
+    document.getElementById('shop-coins').textContent = this.coins;
+    this.renderUpgrades();
+  },
+
+  nextLevel() {
+    document.getElementById('upgrade-screen').style.display = 'none';
+    this.level++;
+    this.showLevelIntro();
+  },
+
+  // ----------------------------------------------------------
+  // ORDERS
+  // ----------------------------------------------------------
+  spawnOrder() {
+    if (!this.levelActive) return;
+    const lvl = LEVELS[this.level];
+    if (this.orders.length >= lvl.maxOrders) return;
+
+    const channelId = lvl.channels[Math.floor(Math.random() * lvl.channels.length)];
+    const channel = CHANNELS.find(c => c.id === channelId);
+
+    // Build order items
+    const numItems = channelId === 'wholesale' ? 3 : channelId === 'retail' ? 2 : Math.random() > 0.5 ? 2 : 1;
+    const items = {};
+    const available = [...lvl.skus];
+    for (let i = 0; i < Math.min(numItems, available.length); i++) {
+      const idx = Math.floor(Math.random() * available.length);
+      const skuId = available.splice(idx, 1)[0];
+      items[skuId] = channelId === 'wholesale' ? Math.floor(Math.random() * 3) + 3 : Math.floor(Math.random() * 2) + 1;
+    }
+
+    const totalItems = Object.values(items).reduce((a, b) => a + b, 0);
+    const baseReward = totalItems * 5;
+    const channelBonus = channelId === 'wholesale' ? 1.5 : channelId === 'retail' ? 1.3 : channelId === 'amazon' ? 1.2 : 1;
+    const reward = Math.round(baseReward * channelBonus);
+
+    const order = {
+      id: ++this.orderIdCounter,
+      channel: channelId,
+      channelName: channel.name,
+      channelClass: channel.className,
+      items,
+      reward,
+      penalty: Math.round(reward * 0.3),
+      timeLeft: lvl.orderTimeout,
+      maxTime: lvl.orderTimeout,
+    };
+
+    this.orders.push(order);
+    this.renderOrders();
+    this.showToast(`New ${channel.name} order!`, 'success');
+  },
+
+  selectOrder(orderId) {
+    const order = this.orders.find(o => o.id === orderId);
+    if (!order) return;
+    this.activeOrder = order;
+    this.packedItems = {};
+    Object.keys(order.items).forEach(skuId => { this.packedItems[skuId] = 0; });
+    this.renderFulfillment();
+  },
+
+  packItem(skuId) {
+    if (!this.activeOrder) return;
+    const needed = this.activeOrder.items[skuId] - this.packedItems[skuId];
+    if (needed <= 0) return;
+    if (this.stock[skuId] <= 0) {
+      this.showToast('Out of stock!', 'error');
+      return;
+    }
+
+    if (this.hasUpgrade('barcode_scanner')) {
+      // Pack all at once
+      const canPack = Math.min(needed, this.stock[skuId]);
+      this.stock[skuId] -= canPack;
+      this.packedItems[skuId] += canPack;
+    } else {
+      this.stock[skuId]--;
+      this.packedItems[skuId]++;
+    }
+
+    this.renderShelves();
+    this.renderFulfillment();
+  },
+
+  shipOrder() {
+    if (!this.activeOrder) return;
+
+    // Check all items packed
+    const allPacked = Object.keys(this.activeOrder.items).every(
+      skuId => this.packedItems[skuId] >= this.activeOrder.items[skuId]
+    );
+    if (!allPacked) return;
+
+    const reward = this.activeOrder.reward;
+    this.coins += reward;
+    this.totalCoins += reward;
+    this.fulfilled++;
+
+    this.addActivity(`Shipped ${this.activeOrder.channelName} order! +${reward} coins`);
+    this.orders = this.orders.filter(o => o.id !== this.activeOrder.id);
+    this.activeOrder = null;
+    this.packedItems = {};
+
+    this.updateHUD();
+    this.renderOrders();
+    this.renderFulfillment();
+    this.floatText('+' + reward, '#ffd700');
+  },
+
+  // ----------------------------------------------------------
+  // INVENTORY
+  // ----------------------------------------------------------
+  reorder(skuId) {
+    const sku = SKUS.find(s => s.id === skuId);
+    if (this.coins < sku.reorderCost) {
+      this.showToast('Not enough coins!', 'error');
+      return;
+    }
+    if (this.incoming[skuId] > 0) {
+      this.showToast('Order already in transit!', 'warning');
+      return;
+    }
+
+    this.coins -= sku.reorderCost;
+    this.incoming[skuId] = sku.reorderQty;
+    this.updateHUD();
+    this.renderShelves();
+
+    const speed = this.hasUpgrade('speed_picker') ? sku.reorderTime * 0.5 : sku.reorderTime;
+    setTimeout(() => {
+      if (!this.levelActive) return;
+      this.stock[skuId] += this.incoming[skuId];
+      this.incoming[skuId] = 0;
+      this.renderShelves();
+      this.addActivity(`${sku.name} restocked (+${sku.reorderQty})`);
+      this.showToast(`${sku.icon} ${sku.name} arrived!`, 'success');
+    }, speed);
+  },
+
+  shrinkEvent() {
+    if (!this.levelActive) return;
+    const lvl = LEVELS[this.level];
+    const skuId = lvl.skus[Math.floor(Math.random() * lvl.skus.length)];
+    const loss = Math.floor(Math.random() * 2) + 1;
+    this.stock[skuId] = Math.max(0, this.stock[skuId] - loss);
+    const sku = SKUS.find(s => s.id === skuId);
+    this.addActivity(`Stock discrepancy: ${sku.name} -${loss}`, true);
+    this.showToast(`Shrinkage! Lost ${loss} ${sku.name}`, 'warning');
+    this.renderShelves();
+  },
+
+  // ----------------------------------------------------------
+  // EDI
+  // ----------------------------------------------------------
+  spawnEdi() {
+    if (!this.levelActive) return;
+    if (this.ediDocs.length >= 4) return;
+
+    const types = [
+      { type: 'EDI 810', desc: 'Invoice needs approval' },
+      { type: 'EDI 856', desc: 'ASN requires confirmation' },
+      { type: 'EDI 850', desc: 'Purchase order to verify' },
+      { type: 'EDI 997', desc: 'Acknowledgment pending' },
+    ];
+    const t = types[Math.floor(Math.random() * types.length)];
+
+    this.ediDocs.push({
+      id: ++this.ediIdCounter,
+      type: t.type,
+      desc: t.desc,
+      timeLeft: 20,
+      maxTime: 20,
+    });
+    this.renderEdi();
+  },
+
+  processEdi(ediId) {
+    const idx = this.ediDocs.findIndex(d => d.id === ediId);
+    if (idx === -1) return;
+    this.ediDocs.splice(idx, 1);
+    this.ediProcessed++;
+    this.coins += 3;
+    this.totalCoins += 3;
+    this.addActivity('EDI processed +3 coins');
+    this.updateHUD();
+    this.renderEdi();
+  },
+
+  // ----------------------------------------------------------
+  // DOSSBOT
+  // ----------------------------------------------------------
+  activateDossbot() {
+    this.dossbotActive = true;
+    document.getElementById('dossbot-overlay').style.display = 'flex';
+    this.addActivity('DOSSbot activated! Sit back and watch.');
+
+    let phase = 0;
+    const phases = [
+      'Scanning inventory levels...',
+      'Optimizing reorder points...',
+      'Processing all EDI documents...',
+      'Fulfilling orders at warp speed...',
+      'Reconciling inventory...',
+      'Achieving operational excellence...',
+    ];
+
+    this.dossbotInterval = setInterval(() => {
+      if (!this.levelActive) return;
+
+      // Bot processes EDIs
+      if (this.ediDocs.length > 0) {
+        this.processEdi(this.ediDocs[0].id);
+      }
+
+      // Bot fulfills orders
+      if (this.orders.length > 0 && !this.activeOrder) {
+        this.selectOrder(this.orders[0].id);
+      }
+      if (this.activeOrder) {
+        Object.keys(this.activeOrder.items).forEach(skuId => {
+          const needed = this.activeOrder.items[skuId] - (this.packedItems[skuId] || 0);
+          if (needed > 0 && this.stock[skuId] > 0) {
+            const pack = Math.min(needed, this.stock[skuId]);
+            this.stock[skuId] -= pack;
+            this.packedItems[skuId] = (this.packedItems[skuId] || 0) + pack;
+          }
+        });
+        const allPacked = Object.keys(this.activeOrder.items).every(
+          skuId => this.packedItems[skuId] >= this.activeOrder.items[skuId]
+        );
+        if (allPacked) this.shipOrder();
+        this.renderFulfillment();
+        this.renderShelves();
+      }
+
+      // Bot reorders
+      const lvl = LEVELS[this.level];
+      lvl.skus.forEach(skuId => {
+        if (this.stock[skuId] <= 3 && this.incoming[skuId] === 0) {
+          const sku = SKUS.find(s => s.id === skuId);
+          if (this.coins >= sku.reorderCost) this.reorder(skuId);
+        }
+      });
+
+      // Update status
+      document.getElementById('bot-status').textContent = phases[phase % phases.length];
+      phase++;
+    }, 800);
+  },
+
+  // ----------------------------------------------------------
+  // UPGRADES
+  // ----------------------------------------------------------
+  hasUpgrade(id) {
+    return this.ownedUpgrades.includes(id);
+  },
+
+  buyUpgrade(id) {
+    const upgrade = UPGRADES.find(u => u.id === id);
+    if (!upgrade) return;
+    if (this.hasUpgrade(id)) return;
+    if (this.coins < upgrade.cost) {
+      this.showToast('Not enough coins!', 'error');
+      return;
+    }
+
+    this.coins -= upgrade.cost;
+    this.ownedUpgrades.push(id);
+    document.getElementById('shop-coins').textContent = this.coins;
+    this.renderUpgrades();
+    this.showToast(`Purchased ${upgrade.name}!`, 'success');
+  },
+
+  renderUpgrades() {
+    const grid = document.getElementById('upgrades-grid');
+    const nextLevel = this.level + 2; // next level number (1-indexed)
+    grid.innerHTML = UPGRADES.map(u => {
+      const owned = this.hasUpgrade(u.id);
+      const locked = nextLevel < u.levelReq;
+      const canAfford = this.coins >= u.cost;
+      let cls = 'upgrade-card';
+      if (owned) cls += ' owned';
+      else if (locked) cls += ' locked';
+      return `
+        <div class="${cls}" onclick="${owned || locked ? '' : `Game.buyUpgrade('${u.id}')`}">
+          <div class="upgrade-icon">${u.icon}</div>
+          <div class="upgrade-name">${u.name}</div>
+          <div class="upgrade-desc">${u.desc}</div>
+          <div class="upgrade-cost">${owned ? 'OWNED' : locked ? 'Unlocks Lvl ' + u.levelReq : (canAfford ? '' : '\u{1F512} ') + u.cost + ' coins'}</div>
+        </div>`;
+    }).join('');
+  },
+
+  // ----------------------------------------------------------
+  // RENDERING
+  // ----------------------------------------------------------
+  updateHUD() {
+    document.getElementById('hud-coins').textContent = this.coins;
+    document.getElementById('hud-fulfilled').textContent = this.fulfilled;
+    const min = Math.floor(this.timeLeft / 60);
+    const sec = this.timeLeft % 60;
+    document.getElementById('hud-time').textContent = `${min}:${sec.toString().padStart(2, '0')}`;
+    const pct = (this.timeLeft / this.totalTime) * 100;
+    document.getElementById('timer-bar').style.width = pct + '%';
+
+    // Stars
+    const lvl = LEVELS[this.level];
+    const starEls = document.querySelectorAll('#hud-stars .star');
+    starEls.forEach((el, i) => {
+      el.classList.toggle('earned', this.fulfilled >= lvl.starThresholds[i]);
+    });
+  },
+
+  renderShelves() {
+    const lvl = LEVELS[this.level];
+    const shelves = document.getElementById('shelves');
+    shelves.innerHTML = lvl.skus.map(skuId => {
+      const sku = SKUS.find(s => s.id === skuId);
+      const count = this.stock[skuId] || 0;
+      const inc = this.incoming[skuId] || 0;
+      let cls = 'shelf';
+      if (count === 0) cls += ' no-stock';
+      else if (count <= 3) cls += ' low-stock';
+      return `
+        <div class="${cls}">
+          <div class="sku-icon">${sku.icon}</div>
+          <div class="sku-name">${sku.name}</div>
+          <div class="stock-count">${count}</div>
+          <div class="stock-label">in stock</div>
+          ${inc > 0 ? `<div class="incoming">${inc} incoming...</div>` : ''}
+          <button class="reorder-btn" onclick="Game.reorder('${skuId}')" ${inc > 0 ? 'disabled' : ''}>
+            Reorder (${sku.reorderCost} coins)
+          </button>
+        </div>`;
+    }).join('');
+  },
+
+  renderOrders() {
+    const list = document.getElementById('orders-list');
+    if (this.orders.length === 0) {
+      list.innerHTML = '<p style="color:#666; font-size:0.85rem;">No orders yet...</p>';
+      return;
+    }
+    list.innerHTML = this.orders.map(order => {
+      const pct = (order.timeLeft / order.maxTime) * 100;
+      const timerClass = pct < 25 ? 'critical' : pct < 50 ? 'warning' : '';
+      const urgentClass = pct < 25 ? ' urgent' : '';
+      const itemsHtml = Object.entries(order.items).map(([skuId, qty]) => {
+        const sku = SKUS.find(s => s.id === skuId);
+        return `${sku.icon} ${sku.name} x${qty}`;
+      }).join('<br>');
+      const showTimer = this.hasUpgrade('multi_sync');
+      return `
+        <div class="order-card${urgentClass}" onclick="Game.selectOrder(${order.id})">
+          <span class="channel-tag ${order.channelClass}">${order.channelName}</span>
+          ${showTimer ? `<span style="float:right;font-size:0.75rem;color:#aaa">${order.timeLeft}s</span>` : ''}
+          <div class="order-items">${itemsHtml}</div>
+          <div class="order-coins">${order.reward} coins</div>
+          <div class="order-timer ${timerClass}" style="width:${pct}%"></div>
+        </div>`;
+    }).join('');
+  },
+
+  renderFulfillment() {
+    const zone = document.getElementById('fulfillment-zone');
+    if (!this.activeOrder) {
+      zone.className = '';
+      zone.id = 'fulfillment-zone';
+      zone.innerHTML = '<span class="fulfill-prompt">Click an order to start fulfilling it</span>';
+      return;
+    }
+    zone.className = 'active';
+    zone.id = 'fulfillment-zone';
+
+    const itemsHtml = Object.entries(this.activeOrder.items).map(([skuId, qty]) => {
+      const sku = SKUS.find(s => s.id === skuId);
+      const packed = this.packedItems[skuId] || 0;
+      const done = packed >= qty;
+      const noStock = !done && this.stock[skuId] <= 0;
+      let cls = 'fulfill-item';
+      if (done) cls += ' packed';
+      else if (noStock) cls += ' missing';
+      return `<div class="${cls}" onclick="Game.packItem('${skuId}')">
+        ${sku.icon} ${packed}/${qty}
+      </div>`;
+    }).join('');
+
+    const allPacked = Object.keys(this.activeOrder.items).every(
+      skuId => (this.packedItems[skuId] || 0) >= this.activeOrder.items[skuId]
+    );
+
+    zone.innerHTML = `
+      <div class="active-order">
+        <span class="channel-tag ${this.activeOrder.channelClass}">${this.activeOrder.channelName}</span>
+        <span style="margin-left:8px; font-size:0.85rem;">Order #${this.activeOrder.id}</span>
+        <div class="fulfill-items">${itemsHtml}</div>
+        <button class="ship-btn" style="display:${allPacked ? 'inline-block' : 'none'}" onclick="Game.shipOrder()">
+          Ship Order (${this.activeOrder.reward} coins)
+        </button>
+        ${!allPacked ? '<div style="font-size:0.75rem;color:#888;margin-top:4px;">Click items to pack them</div>' : ''}
+      </div>`;
+  },
+
+  renderEdi() {
+    const list = document.getElementById('edi-list');
+    if (this.level < 2) {
+      list.innerHTML = '<p style="color:#666; font-size:0.8rem;">EDI unlocks in Level 3</p>';
+      return;
+    }
+    if (this.ediDocs.length === 0) {
+      list.innerHTML = '<p style="color:#666; font-size:0.8rem;">No pending documents</p>';
+      return;
+    }
+    list.innerHTML = this.ediDocs.map(doc => `
+      <div class="edi-doc">
+        <div class="edi-type">${doc.type} <span style="float:right;font-size:0.7rem;color:#aaa">${doc.timeLeft}s</span></div>
+        <div class="edi-desc">${doc.desc}</div>
+        <button class="edi-action" onclick="Game.processEdi(${doc.id})">Process</button>
+      </div>
+    `).join('');
+  },
+
+  // ----------------------------------------------------------
+  // ACTIVITY FEED
+  // ----------------------------------------------------------
+  clearActivity() {
+    document.getElementById('activity-list').innerHTML = '';
+  },
+
+  addActivity(text, isError) {
+    const list = document.getElementById('activity-list');
+    const div = document.createElement('div');
+    div.className = 'activity-item';
+    div.innerHTML = isError ? `<span class="activity-fail">${text}</span>` : text;
+    list.insertBefore(div, list.firstChild);
+    if (list.children.length > 20) list.removeChild(list.lastChild);
+  },
+
+  // ----------------------------------------------------------
+  // UI HELPERS
+  // ----------------------------------------------------------
+  showToast(msg, type) {
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + (type || '');
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2500);
+  },
+
+  floatText(text, color) {
+    const el = document.createElement('div');
+    el.className = 'float-text';
+    el.textContent = text;
+    el.style.color = color || '#fff';
+    el.style.left = '50%';
+    el.style.top = '50%';
+    document.getElementById('game-container').appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+  },
+};
+
+// Activate DOSSbot from upgrade shop context
+const originalStartLevel = Game.startLevel.bind(Game);
+Game.startLevel = function() {
+  originalStartLevel();
+  if (this.hasUpgrade('dossbot') && this.level === 4) {
+    setTimeout(() => this.activateDossbot(), 3000);
+  }
+};
+</script>
+</body>
+</html>
