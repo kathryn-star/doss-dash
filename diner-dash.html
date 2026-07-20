@@ -152,7 +152,13 @@ canvas { display: block; }
 <div id="title-overlay" class="overlay">
   <h1>DOSS DASH</h1>
   <p class="tagline">A supply chain scramble</p>
-  <button class="btn" onclick="G.begin()">Play</button>
+  <button class="btn" onclick="G.showCategorySelect()">Play</button>
+</div>
+
+<div id="category-overlay" class="overlay hidden" style="background:linear-gradient(135deg,#0f0f2a 0%,#1a1045 50%,#0f0f2a 100%);">
+  <h2 style="font-size:2rem;color:#b8b0ff;margin-bottom:6px;">Choose Your Brand</h2>
+  <p style="color:#888;margin-bottom:24px;font-size:0.95rem;">What kind of company are you building?</p>
+  <div style="display:grid;grid-template-columns:repeat(2,200px);gap:16px;" id="cat-grid"></div>
 </div>
 
 <div id="intro-overlay" class="overlay hidden">
@@ -216,14 +222,50 @@ resize();
 
 // ---------------- DATA ----------------
 
-const PRODUCTS = [
-  { id:'granola',  name:'Granola',   color:'#e8a945', icon:'\u{1F36B}' },
-  { id:'chips',    name:'Chips',     color:'#5ecc62', icon:'\u{1F35F}' },
-  { id:'kombucha', name:'Kombucha',  color:'#e0559d', icon:'\u{1F375}' },
-  { id:'protein',  name:'Protein',   color:'#5b8def', icon:'\u{1F4AA}' },
-  { id:'jerky',    name:'Jerky',     color:'#cc7844', icon:'\u{1F356}' },
-  { id:'oatmilk',  name:'Oat Milk',  color:'#ddd',    icon:'\u{1F95B}' },
-];
+const PRODUCT_CATALOGS = {
+  snacks: [
+    { id:'granola',  name:'Granola',   color:'#e8a945', icon:'\u{1F36B}' },
+    { id:'chips',    name:'Chips',     color:'#5ecc62', icon:'\u{1F35F}' },
+    { id:'kombucha', name:'Kombucha',  color:'#e0559d', icon:'\u{1F375}' },
+    { id:'protein',  name:'Protein',   color:'#5b8def', icon:'\u{1F4AA}' },
+    { id:'jerky',    name:'Jerky',     color:'#cc7844', icon:'\u{1F356}' },
+    { id:'oatmilk',  name:'Oat Milk',  color:'#ddd',    icon:'\u{1F95B}' },
+  ],
+  beauty: [
+    { id:'serum',       name:'Serum',       color:'#e0559d', icon:'\u{1FA78}' },
+    { id:'moisturizer', name:'Moisturizer', color:'#ddd',    icon:'\u{1F9F4}' },
+    { id:'lipstick',    name:'Lipstick',    color:'#e17055', icon:'\u{1F484}' },
+    { id:'sunscreen',   name:'Sunscreen',   color:'#fdcb6e', icon:'\u{2600}\u{FE0F}' },
+    { id:'mascara',     name:'Mascara',     color:'#5b8def', icon:'\u{1F441}\u{FE0F}' },
+    { id:'cleanser',    name:'Cleanser',    color:'#00b894', icon:'\u{1F9FC}' },
+  ],
+  apparel: [
+    { id:'tshirt',  name:'T-Shirts', color:'#5b8def', icon:'\u{1F455}' },
+    { id:'hoodie',  name:'Hoodies',  color:'#cc7844', icon:'\u{1F9E5}' },
+    { id:'cap',     name:'Caps',     color:'#e8a945', icon:'\u{1F9E2}' },
+    { id:'socks',   name:'Socks',    color:'#5ecc62', icon:'\u{1F9E6}' },
+    { id:'jacket',  name:'Jackets',  color:'#e0559d', icon:'\u{1F9E5}' },
+    { id:'shorts',  name:'Shorts',   color:'#ddd',    icon:'\u{1FA73}' },
+  ],
+  pet: [
+    { id:'kibble',   name:'Kibble',     color:'#cc7844', icon:'\u{1F436}' },
+    { id:'treats',   name:'Treats',     color:'#e8a945', icon:'\u{1F9B4}' },
+    { id:'catfood',  name:'Cat Food',   color:'#e0559d', icon:'\u{1F431}' },
+    { id:'toy',      name:'Chew Toys',  color:'#5ecc62', icon:'\u{1F3BE}' },
+    { id:'leash',    name:'Leashes',    color:'#5b8def', icon:'\u{1F415}' },
+    { id:'shampoo',  name:'Shampoo',    color:'#ddd',    icon:'\u{1F9FC}' },
+  ],
+};
+
+const CATEGORY_META = {
+  snacks:  { name:'Snacks',  icon:'\u{1F35F}', color:'#e8a945' },
+  beauty:  { name:'Beauty',  icon:'\u{1F484}', color:'#e0559d' },
+  apparel: { name:'Apparel', icon:'\u{1F455}', color:'#5b8def' },
+  pet:     { name:'Pet',     icon:'\u{1F436}', color:'#00b894' },
+};
+
+let PRODUCTS = PRODUCT_CATALOGS.snacks;
+let selectedCategory = 'snacks';
 
 const CHANNEL_DATA = {
   dtc:       { name:'DTC',       color:'#6c5ce7', emoji:'\u{1F4BB}' },
@@ -232,18 +274,22 @@ const CHANNEL_DATA = {
   wholesale: { name:'Wholesale', color:'#fdcb6e', emoji:'\u{1F69A}' },
 };
 
-const LEVEL_CFG = [
-  { num:1, name:'DTC Launch', desc:'Your first DTC orders are coming in! Click a customer to seat them at a station, take their order, grab products from the shelf, and deliver to ship.',
-    channels:['dtc'], skus:['granola','chips'], dur:100, spawnRate:5500, maxCust:4, patience:35, stars:[4,8,13], startStock:10, startCoins:25, newTag:null },
-  { num:2, name:'Retail Expansion', desc:'A retail buyer is placing orders. Retail customers order more items but tip well. Keep those shelves stocked!',
-    channels:['dtc','retail'], skus:['granola','chips','kombucha'], dur:115, spawnRate:4800, maxCust:5, patience:32, stars:[6,12,19], startStock:8, startCoins:0, newTag:'Retail Channel' },
-  { num:3, name:'Amazon Jungle', desc:'Amazon orders are rolling in fast. Plus, EDI documents pile up at the desk. Process them or face chargebacks!',
-    channels:['dtc','retail','amazon'], skus:['granola','chips','kombucha','protein'], dur:125, spawnRate:4200, maxCust:7, patience:28, stars:[9,16,25], startStock:6, startCoins:0, newTag:'Amazon + EDI Desk' },
-  { num:4, name:'Wholesale Hustle', desc:'Wholesale accounts want bulk orders. The warehouse is getting hectic. Time to invest in some upgrades.',
-    channels:['dtc','retail','amazon','wholesale'], skus:['granola','chips','kombucha','protein','jerky'], dur:135, spawnRate:3600, maxCust:9, patience:25, stars:[12,20,30], startStock:5, startCoins:0, newTag:'Wholesale Channel' },
-  { num:5, name:'Full Scale', desc:'Every channel, every SKU. Pure chaos. But rumor has it there\'s a robot that can handle all of this...',
-    channels:['dtc','retail','amazon','wholesale'], skus:['granola','chips','kombucha','protein','jerky','oatmilk'], dur:140, spawnRate:3000, maxCust:12, patience:22, stars:[14,24,38], startStock:4, startCoins:0, newTag:'DOSSbot Available!' },
-];
+function getLevelCfg() {
+  const ids = PRODUCTS.map(p => p.id);
+  return [
+    { num:1, name:'DTC Launch', desc:'Your first DTC orders are coming in! Click a customer to seat them at a station, take their order, grab products from the shelf, and deliver to ship.',
+      channels:['dtc'], skus:ids.slice(0,2), dur:100, spawnRate:5500, maxCust:4, patience:35, stars:[4,8,13], startStock:10, startCoins:25, newTag:null },
+    { num:2, name:'Retail Expansion', desc:'A retail buyer is placing orders. Retail customers order more items but tip well. Keep those shelves stocked!',
+      channels:['dtc','retail'], skus:ids.slice(0,3), dur:115, spawnRate:4800, maxCust:5, patience:32, stars:[6,12,19], startStock:8, startCoins:0, newTag:'Retail Channel' },
+    { num:3, name:'Amazon Jungle', desc:'Amazon orders are rolling in fast. Plus, EDI documents pile up at the desk. Process them or face chargebacks!',
+      channels:['dtc','retail','amazon'], skus:ids.slice(0,4), dur:125, spawnRate:4200, maxCust:7, patience:28, stars:[9,16,25], startStock:6, startCoins:0, newTag:'Amazon + EDI Desk' },
+    { num:4, name:'Wholesale Hustle', desc:'Wholesale accounts want bulk orders. The warehouse is getting hectic. Time to invest in some upgrades.',
+      channels:['dtc','retail','amazon','wholesale'], skus:ids.slice(0,5), dur:135, spawnRate:3600, maxCust:9, patience:25, stars:[12,20,30], startStock:5, startCoins:0, newTag:'Wholesale Channel' },
+    { num:5, name:'Full Scale', desc:'Every channel, every SKU. Pure chaos. But rumor has it there\'s a robot that can handle all of this...',
+      channels:['dtc','retail','amazon','wholesale'], skus:ids.slice(0,6), dur:140, spawnRate:3000, maxCust:12, patience:22, stars:[14,24,38], startStock:4, startCoins:0, newTag:'DOSSbot Available!' },
+  ];
+}
+let LEVEL_CFG = getLevelCfg();
 
 const UPGRADE_LIST = [
   { id:'speed_shoes',   name:'Speed Shoes',    icon:'\u{1F45F}', desc:'Move 50% faster between stations', cost:30, req:1 },
@@ -301,8 +347,31 @@ const G = {
   lastTime: 0,
 
   // ------ SETUP ------
-  begin() {
+  showCategorySelect() {
     $('title-overlay').classList.add('hidden');
+    const grid = $('cat-grid');
+    grid.innerHTML = Object.entries(CATEGORY_META).map(([key, cat]) => `
+      <div style="background:rgba(50,50,100,0.5);border:2px solid #3a3a70;border-radius:14px;padding:24px 16px;text-align:center;cursor:pointer;transition:all 0.15s;"
+           onmouseenter="this.style.borderColor='${cat.color}';this.style.transform='translateY(-4px)'"
+           onmouseleave="this.style.borderColor='#3a3a70';this.style.transform='none'"
+           onclick="G.pickCategory('${key}')">
+        <div style="font-size:2.5rem;margin-bottom:8px;">${cat.icon}</div>
+        <div style="font-weight:700;font-size:1.1rem;color:#fff;">${cat.name}</div>
+        <div style="font-size:0.75rem;color:#888;margin-top:6px;">${PRODUCT_CATALOGS[key].map(p => p.icon).join(' ')}</div>
+      </div>
+    `).join('');
+    $('category-overlay').classList.remove('hidden');
+  },
+
+  pickCategory(key) {
+    selectedCategory = key;
+    PRODUCTS = PRODUCT_CATALOGS[key];
+    LEVEL_CFG = getLevelCfg();
+    $('category-overlay').classList.add('hidden');
+    this.begin();
+  },
+
+  begin() {
     this.level = 0;
     this.coins = 35;
     this.upgrades = [];

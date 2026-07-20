@@ -332,7 +332,14 @@ body {
   <div id="title-screen">
     <h1>DOSS DASH</h1>
     <p class="subtitle">Run your CPG supply chain. Don't let orders slip.</p>
-    <button class="btn" onclick="Game.start()">Start Game</button>
+    <button class="btn" onclick="Game.showCategorySelect()">Start Game</button>
+  </div>
+
+  <!-- CATEGORY SELECT -->
+  <div id="category-screen" style="position:absolute;inset:0;background:linear-gradient(135deg,#0a0a2e 0%,#1a0a3e 50%,#0a0a2e 100%);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:99;">
+    <h2 style="font-size:2rem;color:#a29bfe;margin-bottom:0.5rem;">Choose Your Brand</h2>
+    <p style="color:#888;margin-bottom:1.5rem;font-size:0.95rem;">What kind of company are you building?</p>
+    <div style="display:grid;grid-template-columns:repeat(2,200px);gap:16px;" id="category-grid"></div>
   </div>
 
   <!-- LEVEL INTRO -->
@@ -427,14 +434,55 @@ body {
 // DOSS DASH - Supply Chain Time Management Game
 // ============================================================
 
-const SKUS = [
-  { id: 'granola', name: 'Granola Bars', icon: '\u{1F36B}', reorderCost: 8, reorderQty: 10, reorderTime: 5000 },
-  { id: 'chips', name: 'Veggie Chips', icon: '\u{1F35F}', reorderCost: 6, reorderQty: 8, reorderTime: 4000 },
-  { id: 'kombucha', name: 'Kombucha', icon: '\u{1F375}', reorderCost: 10, reorderQty: 6, reorderTime: 6000 },
-  { id: 'protein', name: 'Protein Bars', icon: '\u{1F4AA}', reorderCost: 12, reorderQty: 8, reorderTime: 5500 },
-  { id: 'jerky', name: 'Turkey Jerky', icon: '\u{1F356}', reorderCost: 14, reorderQty: 6, reorderTime: 7000 },
-  { id: 'oatmilk', name: 'Oat Milk', icon: '\u{1F95B}', reorderCost: 9, reorderQty: 8, reorderTime: 5000 },
-];
+const CATEGORIES = {
+  snacks: {
+    name: 'Snacks', icon: '\u{1F35F}', color: '#e8a945',
+    skus: [
+      { id: 'granola', name: 'Granola Bars', icon: '\u{1F36B}', reorderCost: 8, reorderQty: 10, reorderTime: 5000 },
+      { id: 'chips', name: 'Veggie Chips', icon: '\u{1F35F}', reorderCost: 6, reorderQty: 8, reorderTime: 4000 },
+      { id: 'kombucha', name: 'Kombucha', icon: '\u{1F375}', reorderCost: 10, reorderQty: 6, reorderTime: 6000 },
+      { id: 'protein', name: 'Protein Bars', icon: '\u{1F4AA}', reorderCost: 12, reorderQty: 8, reorderTime: 5500 },
+      { id: 'jerky', name: 'Turkey Jerky', icon: '\u{1F356}', reorderCost: 14, reorderQty: 6, reorderTime: 7000 },
+      { id: 'oatmilk', name: 'Oat Milk', icon: '\u{1F95B}', reorderCost: 9, reorderQty: 8, reorderTime: 5000 },
+    ],
+  },
+  beauty: {
+    name: 'Beauty', icon: '\u{1F484}', color: '#e0559d',
+    skus: [
+      { id: 'serum', name: 'Face Serum', icon: '\u{1FA78}', reorderCost: 10, reorderQty: 8, reorderTime: 5000 },
+      { id: 'moisturizer', name: 'Moisturizer', icon: '\u{1F9F4}', reorderCost: 8, reorderQty: 10, reorderTime: 4500 },
+      { id: 'lipstick', name: 'Lipstick', icon: '\u{1F484}', reorderCost: 6, reorderQty: 12, reorderTime: 4000 },
+      { id: 'sunscreen', name: 'Sunscreen', icon: '\u{2600}\u{FE0F}', reorderCost: 9, reorderQty: 8, reorderTime: 5000 },
+      { id: 'mascara', name: 'Mascara', icon: '\u{1F441}\u{FE0F}', reorderCost: 7, reorderQty: 10, reorderTime: 4500 },
+      { id: 'cleanser', name: 'Cleanser', icon: '\u{1F9FC}', reorderCost: 8, reorderQty: 8, reorderTime: 5000 },
+    ],
+  },
+  apparel: {
+    name: 'Apparel', icon: '\u{1F455}', color: '#5b8def',
+    skus: [
+      { id: 'tshirt', name: 'T-Shirts', icon: '\u{1F455}', reorderCost: 10, reorderQty: 8, reorderTime: 6000 },
+      { id: 'hoodie', name: 'Hoodies', icon: '\u{1F9E5}', reorderCost: 14, reorderQty: 6, reorderTime: 7000 },
+      { id: 'cap', name: 'Caps', icon: '\u{1F9E2}', reorderCost: 6, reorderQty: 12, reorderTime: 4000 },
+      { id: 'socks', name: 'Socks', icon: '\u{1F9E6}', reorderCost: 5, reorderQty: 14, reorderTime: 3500 },
+      { id: 'jacket', name: 'Jackets', icon: '\u{1F9E5}', reorderCost: 16, reorderQty: 4, reorderTime: 8000 },
+      { id: 'shorts', name: 'Shorts', icon: '\u{1FA73}', reorderCost: 9, reorderQty: 8, reorderTime: 5500 },
+    ],
+  },
+  pet: {
+    name: 'Pet', icon: '\u{1F436}', color: '#00b894',
+    skus: [
+      { id: 'kibble', name: 'Dog Kibble', icon: '\u{1F436}', reorderCost: 8, reorderQty: 10, reorderTime: 5000 },
+      { id: 'treats', name: 'Dog Treats', icon: '\u{1F9B4}', reorderCost: 6, reorderQty: 12, reorderTime: 4000 },
+      { id: 'catfood', name: 'Cat Food', icon: '\u{1F431}', reorderCost: 8, reorderQty: 10, reorderTime: 5000 },
+      { id: 'toy', name: 'Chew Toys', icon: '\u{1F3BE}', reorderCost: 5, reorderQty: 14, reorderTime: 3500 },
+      { id: 'leash', name: 'Leashes', icon: '\u{1F415}', reorderCost: 10, reorderQty: 6, reorderTime: 6000 },
+      { id: 'shampoo', name: 'Pet Shampoo', icon: '\u{1F9FC}', reorderCost: 9, reorderQty: 8, reorderTime: 5500 },
+    ],
+  },
+};
+
+let SKUS = CATEGORIES.snacks.skus;
+let selectedCategory = 'snacks';
 
 const CHANNELS = [
   { id: 'dtc', name: 'DTC', className: 'channel-dtc' },
@@ -443,48 +491,52 @@ const CHANNELS = [
   { id: 'wholesale', name: 'Wholesale', className: 'channel-wholesale' },
 ];
 
-const LEVELS = [
-  {
-    num: 1, name: 'Getting Started',
-    desc: 'Welcome to DOSS Dash! You just launched your DTC brand. Fulfill orders by clicking them, packing items, and shipping. Keep your shelves stocked!',
-    channels: ['dtc'], skus: ['granola', 'chips'],
-    duration: 90, orderInterval: 5000, maxOrders: 3, orderTimeout: 30,
-    starThresholds: [3, 6, 10], newMechanic: null,
-    startingStock: 8, startingCoins: 20,
-  },
-  {
-    num: 2, name: 'Retail Expansion',
-    desc: 'A retail chain wants your products! Retail orders are bigger but pay more. Watch your inventory levels closely.',
-    channels: ['dtc', 'retail'], skus: ['granola', 'chips', 'kombucha'],
-    duration: 110, orderInterval: 4500, maxOrders: 5, orderTimeout: 28,
-    starThresholds: [5, 10, 16], newMechanic: 'Retail Channel',
-    startingStock: 6, startingCoins: 0,
-  },
-  {
-    num: 3, name: 'Amazon Jungle',
-    desc: 'You\'re on Amazon now. Orders come fast, and EDI documents need processing or you\'ll face chargebacks. Stay on top of the paperwork!',
-    channels: ['dtc', 'retail', 'amazon'], skus: ['granola', 'chips', 'kombucha', 'protein'],
-    duration: 120, orderInterval: 3800, maxOrders: 7, orderTimeout: 25,
-    starThresholds: [8, 14, 22], newMechanic: 'Amazon + EDI Documents',
-    startingStock: 5, startingCoins: 0,
-  },
-  {
-    num: 4, name: 'Wholesale Hustle',
-    desc: 'Wholesale accounts are knocking. Huge orders, tight margins. Your supply chain is getting complex. Time to consider some upgrades.',
-    channels: ['dtc', 'retail', 'amazon', 'wholesale'], skus: ['granola', 'chips', 'kombucha', 'protein', 'jerky'],
-    duration: 130, orderInterval: 3200, maxOrders: 9, orderTimeout: 22,
-    starThresholds: [10, 18, 28], newMechanic: 'Wholesale Channel',
-    startingStock: 4, startingCoins: 0,
-  },
-  {
-    num: 5, name: 'Full Scale',
-    desc: 'All channels. All SKUs. Maximum chaos. But there\'s a new upgrade in the shop that might just save you...',
-    channels: ['dtc', 'retail', 'amazon', 'wholesale'], skus: ['granola', 'chips', 'kombucha', 'protein', 'jerky', 'oatmilk'],
-    duration: 140, orderInterval: 2800, maxOrders: 12, orderTimeout: 20,
-    starThresholds: [12, 22, 35], newMechanic: 'DOSSbot Available!',
-    startingStock: 3, startingCoins: 0,
-  },
-];
+function buildLevels() {
+  const ids = SKUS.map(s => s.id);
+  return [
+    {
+      num: 1, name: 'Getting Started',
+      desc: 'Welcome to DOSS Dash! You just launched your DTC brand. Fulfill orders by clicking them, packing items, and shipping. Keep your shelves stocked!',
+      channels: ['dtc'], skus: ids.slice(0, 2),
+      duration: 90, orderInterval: 5000, maxOrders: 3, orderTimeout: 30,
+      starThresholds: [3, 6, 10], newMechanic: null,
+      startingStock: 8, startingCoins: 20,
+    },
+    {
+      num: 2, name: 'Retail Expansion',
+      desc: 'A retail chain wants your products! Retail orders are bigger but pay more. Watch your inventory levels closely.',
+      channels: ['dtc', 'retail'], skus: ids.slice(0, 3),
+      duration: 110, orderInterval: 4500, maxOrders: 5, orderTimeout: 28,
+      starThresholds: [5, 10, 16], newMechanic: 'Retail Channel',
+      startingStock: 6, startingCoins: 0,
+    },
+    {
+      num: 3, name: 'Amazon Jungle',
+      desc: 'You\'re on Amazon now. Orders come fast, and EDI documents need processing or you\'ll face chargebacks. Stay on top of the paperwork!',
+      channels: ['dtc', 'retail', 'amazon'], skus: ids.slice(0, 4),
+      duration: 120, orderInterval: 3800, maxOrders: 7, orderTimeout: 25,
+      starThresholds: [8, 14, 22], newMechanic: 'Amazon + EDI Documents',
+      startingStock: 5, startingCoins: 0,
+    },
+    {
+      num: 4, name: 'Wholesale Hustle',
+      desc: 'Wholesale accounts are knocking. Huge orders, tight margins. Your supply chain is getting complex. Time to consider some upgrades.',
+      channels: ['dtc', 'retail', 'amazon', 'wholesale'], skus: ids.slice(0, 5),
+      duration: 130, orderInterval: 3200, maxOrders: 9, orderTimeout: 22,
+      starThresholds: [10, 18, 28], newMechanic: 'Wholesale Channel',
+      startingStock: 4, startingCoins: 0,
+    },
+    {
+      num: 5, name: 'Full Scale',
+      desc: 'All channels. All SKUs. Maximum chaos. But there\'s a new upgrade in the shop that might just save you...',
+      channels: ['dtc', 'retail', 'amazon', 'wholesale'], skus: ids.slice(0, 6),
+      duration: 140, orderInterval: 2800, maxOrders: 12, orderTimeout: 20,
+      starThresholds: [12, 22, 35], newMechanic: 'DOSSbot Available!',
+      startingStock: 3, startingCoins: 0,
+    },
+  ];
+}
+let LEVELS = buildLevels();
 
 const UPGRADES = [
   { id: 'speed_picker', name: 'Speed Picker', icon: '\u{26A1}', desc: 'Items auto-pack 2x faster', cost: 30, levelReq: 1 },
@@ -528,8 +580,31 @@ const Game = {
   // ----------------------------------------------------------
   // SCREENS
   // ----------------------------------------------------------
-  start() {
+  showCategorySelect() {
     document.getElementById('title-screen').style.display = 'none';
+    document.getElementById('category-screen').style.display = 'flex';
+    const grid = document.getElementById('category-grid');
+    grid.innerHTML = Object.entries(CATEGORIES).map(([key, cat]) => `
+      <div style="background:rgba(40,40,80,0.6);border:2px solid #3d3d7e;border-radius:14px;padding:24px 16px;text-align:center;cursor:pointer;transition:all 0.2s;"
+           onmouseenter="this.style.borderColor='${cat.color}';this.style.transform='translateY(-4px)'"
+           onmouseleave="this.style.borderColor='#3d3d7e';this.style.transform='none'"
+           onclick="Game.selectCategory('${key}')">
+        <div style="font-size:2.5rem;margin-bottom:8px;">${cat.icon}</div>
+        <div style="font-weight:700;font-size:1.1rem;color:#fff;">${cat.name}</div>
+        <div style="font-size:0.75rem;color:#888;margin-top:6px;">${cat.skus.map(s => s.icon).join(' ')}</div>
+      </div>
+    `).join('');
+  },
+
+  selectCategory(key) {
+    selectedCategory = key;
+    SKUS = CATEGORIES[key].skus;
+    LEVELS = buildLevels();
+    document.getElementById('category-screen').style.display = 'none';
+    this.start();
+  },
+
+  start() {
     this.level = 0;
     this.coins = 30;
     this.totalCoins = 0;
